@@ -3758,6 +3758,15 @@ app.get("/api/test-supabase-tables", async (req, res) => {
 });
 
 
+// GLOBAL TEAM REGISTRY - UNICODE SAFE NORMALIZATION
+function normalizeTeamText(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 // GLOBAL TEAM REGISTRY - BULK SAFE IMPORT PREVIEW
 app.get("/api/registry/import-preview", async (req, res) => {
   try {
@@ -3873,56 +3882,52 @@ const validTeams = sourceTeams.filter(team =>
       const name = String(team.name).trim();
       const countryName = team.country || null;
       
-      const normalizedName = name
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]/g, "");
-
-      const normalizedCountry = String(countryName || "")
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]/g, "");
-
       
+const normalizedName = normalizeTeamText(name);
+
+const normalizedCountry = normalizeTeamText(
+  countryName
+);
+  
       const lowerName = name.toLowerCase();
 
       let classificationHint = "needs_review";
       let classificationReason = "Insufficient identity evidence";
 
-      const womenPattern =
-        /\b(women|woman|ladies|lady|feminino|feminin|female|wfc)\b/i;
+const womenPattern =
+  /\b(women|woman|ladies|lady|fem|feminino|feminina|femenino|femenina|female|wfc)\b/i;
 
-      const futsalPattern = /\bfutsal\b/i;
+const futsalPattern =
+  /\bfutsal\b/i;
 
-      const youthPattern =
-        /\b(u-?\s?(1[0-9]|2[0-3])|under\s?(1[0-9]|2[0-3])|youth|junior|juniors|academy|reserves|reserve)\b/i;
+const youthPattern =
+  /\b(u[-\s]?(?:1[0-9]|2[0-3])|under[-\s]?(?:1[0-9]|2[0-3])|youth|junior|juniors|academy|reserve|reserves|b team)\b/i;
 
-      const clubPattern =
-        /\b(fc|cf|afc|sc|club|united|city|athletic|sporting|real|sv|ac|fk|cd|deportivo|calcio|football|soccer)\b/i;
+// Use stronger club indicators only.
+// Avoid broad words such as city, united and real.
+const clubPattern =
+  /\b(fc|cf|afc|sc|sv|ac|fk|cd|club|football club|deportivo|sporting|athletic)\b/i;
 
-      if (womenPattern.test(lowerName)) {
-        classificationHint = "women_candidate";
-        classificationReason = "Women's football keyword detected";
-      } else if (futsalPattern.test(lowerName)) {
-        classificationHint = "futsal_candidate";
-        classificationReason = "Futsal keyword detected";
-      } else if (youthPattern.test(lowerName)) {
-        classificationHint = "youth_candidate";
-        classificationReason = "Youth or reserve keyword detected";
-      } else if (
-        normalizedCountry &&
-        normalizedName === normalizedCountry
-      ) {
-        classificationHint = "national_candidate";
-        classificationReason = "Team name matches country name";
-      } else if (clubPattern.test(lowerName)) {
-        classificationHint = "club_candidate";
-        classificationReason = "Recognized club-name keyword detected";
-      }
-
-      
+if (womenPattern.test(lowerName)) {
+  classificationHint = "women_candidate";
+  classificationReason = "Women's football keyword detected";
+} else if (futsalPattern.test(lowerName)) {
+  classificationHint = "futsal_candidate";
+  classificationReason = "Futsal keyword detected";
+} else if (youthPattern.test(lowerName)) {
+  classificationHint = "youth_candidate";
+  classificationReason = "Youth, junior, academy or reserve keyword detected";
+} else if (
+  normalizedCountry &&
+  normalizedName === normalizedCountry
+) {
+  classificationHint = "national_candidate";
+  classificationReason = "Team name matches country name";
+} else if (clubPattern.test(lowerName)) {
+  classificationHint = "club_candidate";
+  classificationReason = "Recognized club-name indicator detected";
+}
+   
 const duplicateInBatch = seenIds.has(providerId);
 seenIds.add(providerId);
 
