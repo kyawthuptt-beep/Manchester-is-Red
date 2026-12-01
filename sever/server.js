@@ -4148,6 +4148,314 @@ summary: {
 });
 
 
+// PHASE 2 - OPENFOOTBALL TEAM IDENTITY VALIDATION
+app.get("/api/registry/phase2-identity-check", async (req, res) => {
+  try {
+    if (!supabase) {
+      return res.status(503).json({
+        ok: false,
+        mode: "READ_ONLY",
+        error: "Supabase configuration is missing"
+      });
+    }
+
+    const leagues = [
+      {
+        id: "EPL",
+        name: "Premier League",
+        country: "England",
+        file: "en.1.json"
+      },
+      {
+        id: "LL",
+        name: "La Liga",
+        country: "Spain",
+        file: "es.1.json"
+      },
+      {
+        id: "SA",
+        name: "Serie A",
+        country: "Italy",
+        file: "it.1.json"
+      },
+      {
+        id: "BL",
+        name: "Bundesliga",
+        country: "Germany",
+        file: "de.1.json"
+      },
+      {
+        id: "L1",
+        name: "Ligue 1",
+        country: "France",
+        file: "fr.1.json"
+      }
+    ];
+
+    const normalize = value =>
+      String(value || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]/g, "");
+
+    // READ SUPABASE TABLES ONLY
+    async function readAllRows(table) {
+      const rows = [];
+      const pageSize = 500;
+      const maxRows = 10000;
+
+      for (
+        let offset = 0;
+        offset < maxRows;
+        offset += pageSize
+      ) {
+        const { data, error } = await supabase
+          .from(table)
+          .select("*")
+          .range(offset, offset + pageSize - 1);
+
+        if (error) {
+          throw new Error(
+            table + ": " + error.message
+          );
+        }
+
+        const page = data || [];
+        rows.push(...page);
+
+        if (page.length < pageSize) {
+          return {
+            rows,
+            truncated: false
+          };
+        }
+      }
+
+      return {
+        rows,
+        truncated: true
+      };
+    }
+
+    // FETCH FIVE OPENFOOTBALL FILES
+    const leagueResults = await Promise.all(
+      leagues.map(async league => {
+        const url =
+          "https://raw.githubusercontent.com/openfootball/football.json/master/2026-27/" +
+          league.file;
+
+        const response = await fetch(url, {
+          signal: AbortSignal.timeout(20000)
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            league.name +
+            " OpenFootball HTTP " +
+            response.status
+          );
+        }
+
+        const body = await response.json();
+        const matches = Array.isArray(body.matches)
+          ? body.matches
+          : [];
+
+        const names = new Set();
+
+        for (const match of matches) {
+          if (match.team1) names.add(match.team1);
+          if (match.team2) names.add(match.team2);
+        }
+
+        return {
+          ...league,
+          totalMatches: matches.length,
+          teams: [...names]
+        };
+      })
+    );
+
+    // READ REGISTRY DATA
+    const [teamResult, aliasResult] =
+      await Promise.all([
+        readAllRows("teams"),
+        readAllRows("team_aliases")
+      ]);
+
+    const registryTeams = teamResult.rows;
+    const registryAliases = aliasResult.rows;
+
+    // BUILD IDENTITY INDEXES
+    const canonicalMap = new Map();
+    const aliasMap = new Map();
+
+    function addToMap(map, key, id) {
+      if (!key || !id) return;
+
+      if (!map.has(key)) {
+        map.set(key, new Set());
+      }
+
+      map.get(key).add(String(id));
+    }
+
+    const teamNames = new Map();
+
+    for (const team of registryTeams) {
+      const id = team.id;
+      const name =
+        team.name ||
+        team.team_name ||
+        team.display_name ||
+        team.club_name ||
+        "";
+
+      if (!id || !name) continue;
+
+      teamNames.set(String(id), name);
+
+      addToMap(
+        canonicalMap,
+        normalize(name),
+        id
+      );
+    }
+
+    for (const alias of registryAliases) {
+      const name =
+        alias.alias ||
+        alias.alias_name ||
+        alias.name ||
+        "";
+
+      if (!name || !alias.team_id) continue;
+
+      addToMap(
+        aliasMap,
+        normalize(name),
+        alias.team_id
+      );
+    }
+
+    // VALIDATE EVERY SOURCE TEAM
+    const results = leagueResults.map(league => {
+      const teams = league.teams.map(name => {
+        const key = normalize(name);
+
+        const exactIds = [
+          ...(canonicalMap.get(key) || [])
+        ];
+
+        const aliasIds = [
+          ...(aliasMap.get(key) || [])
+        ];
+
+        let status = "unmatched";
+        let matchedIds = [];
+
+        if (exactIds.length === 1) {
+          status = "exact_name";
+          matchedIds = exactIds;
+        } else if (exactIds.length > 1) {
+          status = "ambiguous";
+          matchedIds = exactIds;
+        } else if (aliasIds.length === 1) {
+          status = "alias";
+          matchedIds = aliasIds;
+        } else if (aliasIds.length > 1) {
+          status = "ambiguous";
+          matchedIds = aliasIds;
+        }
+
+        return {
+          sourceName: name,
+          normalizedName: key,
+          status,
+          matchedTeams: matchedIds.map(id => ({
+            teamId: id,
+            name: teamNames.get(id) || null
+          }))
+        };
+      });
+
+      return {
+        id: league.id,
+        competition: league.name,
+        country: league.country,
+        totalMatches: league.totalMatches,
+        uniqueTeams: teams.length,
+        exactNameMatches: teams.filter(
+          t => t.status === "exact_name"
+        ).length,
+        aliasMatches: teams.filter(
+          t => t.status === "alias"
+        ).length,
+        unmatched: teams.filter(
+          t => t.status === "unmatched"
+        ).length,
+        ambiguous: teams.filter(
+          t => t.status === "ambiguous"
+        ).length,
+        teams
+      };
+    });
+
+    const allTeams = results.flatMap(
+      league => league.teams.map(team => ({
+        competition: league.competition,
+        ...team
+      }))
+    );
+
+    const summary = {
+      competitions: results.length,
+      totalMatches: leagueResults.reduce(
+        (sum, item) => sum + item.totalMatches,
+        0
+      ),
+      sourceTeams: allTeams.length,
+      registryTeams: registryTeams.length,
+      registryAliases: registryAliases.length,
+      exactNameMatches: allTeams.filter(
+        t => t.status === "exact_name"
+      ).length,
+      aliasMatches: allTeams.filter(
+        t => t.status === "alias"
+      ).length,
+      unmatched: allTeams.filter(
+        t => t.status === "unmatched"
+      ).length,
+      ambiguous: allTeams.filter(
+        t => t.status === "ambiguous"
+      ).length
+    };
+
+    res.json({
+      ok: true,
+      diagnostic: "Phase 2 Team Identity Validation",
+      mode: "READ_ONLY",
+      season: "2026-27",
+      databaseModified: false,
+      summary,
+      pagination: {
+        teamsTableTruncated: teamResult.truncated,
+        aliasesTableTruncated: aliasResult.truncated
+      },
+      competitions: results
+    });
+
+  } catch (error) {
+    res.status(502).json({
+      ok: false,
+      diagnostic: "Phase 2 Team Identity Validation",
+      mode: "READ_ONLY",
+      error: error.message
+    });
+  }
+});
+
 // STATIC FRONTEND
 app.use(
   express.static(path.join(__dirname, "../public"))
