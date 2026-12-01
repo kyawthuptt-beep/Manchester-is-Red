@@ -1037,6 +1037,109 @@ app.get("/api/test-openfootball-standings", async (req, res) => {
   }
 });
 
+// PHASE 1: FIVE LEAGUES READ-ONLY DATA DIAGNOSTIC
+app.get("/api/phase1-five-leagues-check", async (req, res) => {
+  const base =
+    "https://raw.githubusercontent.com/openfootball/football.json/master/2026-27/";
+
+  const leagues = [
+    { id: "EPL", name: "Premier League", file: "en.1.json" },
+    { id: "LL", name: "La Liga", file: "es.1.json" },
+    { id: "SA", name: "Serie A", file: "it.1.json" },
+    { id: "BL", name: "Bundesliga", file: "de.1.json" },
+    { id: "L1", name: "Ligue 1", file: "fr.1.json" }
+  ];
+
+  try {
+    const results = await Promise.all(
+      leagues.map(async (league) => {
+        try {
+          const response = await fetch(base + league.file, {
+            signal: AbortSignal.timeout(15000)
+          });
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const data = await response.json();
+          const matches = Array.isArray(data.matches)
+            ? data.matches
+            : [];
+
+          const teams = new Set();
+          const seen = new Set();
+          let completed = 0;
+          let upcoming = 0;
+          let duplicates = 0;
+          let invalid = 0;
+
+          for (const match of matches) {
+            const home = match.team1?.trim();
+            const away = match.team2?.trim();
+            const date = match.date;
+
+            if (!home || !away || !date) {
+              invalid++;
+              continue;
+            }
+
+            teams.add(home);
+            teams.add(away);
+
+            const key = `${date}|${home}|${away}`;
+            if (seen.has(key)) duplicates++;
+            seen.add(key);
+
+            const ft = match.score?.ft;
+            if (
+              Array.isArray(ft) &&
+              ft.length === 2 &&
+              ft.every(Number.isFinite)
+            ) {
+              completed++;
+            } else {
+              upcoming++;
+            }
+          }
+
+          return {
+            id: league.id,
+            name: league.name,
+            ok: true,
+            totalMatches: matches.length,
+            uniqueTeams: teams.size,
+            completedMatches: completed,
+            uncompletedMatches: upcoming,
+            duplicateMatches: duplicates,
+            invalidMatches: invalid
+          };
+        } catch (error) {
+          return {
+            id: league.id,
+            name: league.name,
+            ok: false,
+            error: error.message
+          };
+        }
+      })
+    );
+
+    res.json({
+      ok: results.every(item => item.ok),
+      diagnostic: "Phase 1 Five Leagues Read-Only Check",
+      mode: "READ_ONLY",
+      season: "2026-27",
+      competitions: results
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error.message
+    });
+  }
+});
+
 // RSS XML HELPERS
 function xmlValue(block, tag) {
   const re = new RegExp(
