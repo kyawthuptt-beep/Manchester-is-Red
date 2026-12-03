@@ -4488,13 +4488,15 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
     });
 
   } catch (error) {
- res.status(502).json({
-  ok: false,
-  diagnostic: "Phase 2 Team Identity Validation",
-  mode: "READ_ONLY",
-  databaseModified: false,
-  error: error.message
-}); 
+    res.status(502).json({
+      ok: false,
+      diagnostic: "Phase 2 Team Identity Validation",
+      mode: "READ_ONLY",
+      databaseModified: false,
+      error: error.message
+    });
+  }
+});
 
 // STATIC FRONTEND
 app.use(
