@@ -4287,6 +4287,7 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
     const registryTeams = teamResult.rows;
     const registryAliases = aliasResult.rows;
 
+    
     // BUILD IDENTITY INDEXES
     const canonicalMap = new Map();
     const aliasMap = new Map();
@@ -4302,6 +4303,7 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
     }
 
     const teamNames = new Map();
+    const teamCountries = new Map();
 
     for (const team of registryTeams) {
       const id = team.id;
@@ -4314,12 +4316,18 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
 
       if (!id || !name) continue;
 
-      teamNames.set(String(id), name);
+      const teamId = String(id);
+
+      teamNames.set(teamId, name);
+      teamCountries.set(
+        teamId,
+        team.country_name || null
+      );
 
       addToMap(
         canonicalMap,
         normalize(name),
-        id
+        teamId
       );
     }
 
@@ -4341,6 +4349,10 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
 
     // VALIDATE EVERY SOURCE TEAM
     const results = leagueResults.map(league => {
+      const competitionCountryKey = normalize(
+        league.country || ""
+      );
+
       const teams = league.teams.map(name => {
         const key = normalize(name);
 
@@ -4358,24 +4370,47 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
         if (exactIds.length === 1) {
           status = "exact_name";
           matchedIds = exactIds;
+
         } else if (exactIds.length > 1) {
           status = "ambiguous";
           matchedIds = exactIds;
+
         } else if (aliasIds.length === 1) {
           status = "alias";
           matchedIds = aliasIds;
+
         } else if (aliasIds.length > 1) {
           status = "ambiguous";
           matchedIds = aliasIds;
         }
 
+        // Competition country is only a review hint.
+        // It is NOT proof of the source team's country.
+        const countryContextCandidates = matchedIds.filter(id => {
+          const registryCountryKey = normalize(
+            teamCountries.get(id) || ""
+          );
+
+          return (
+            competitionCountryKey &&
+            registryCountryKey &&
+            competitionCountryKey === registryCountryKey
+          );
+        });
+
         return {
           sourceName: name,
           normalizedName: key,
           status,
+          countryContextCandidateTeamId:
+            status === "ambiguous" &&
+            countryContextCandidates.length === 1
+              ? countryContextCandidates[0]
+              : null,
           matchedTeams: matchedIds.map(id => ({
             teamId: id,
-            name: teamNames.get(id) || null
+            name: teamNames.get(id) || null,
+            countryName: teamCountries.get(id) || null
           }))
         };
       });
@@ -4397,6 +4432,9 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
         ).length,
         ambiguous: teams.filter(
           t => t.status === "ambiguous"
+        ).length,
+        countryContextCandidates: teams.filter(
+          t => t.countryContextCandidateTeamId !== null
         ).length,
         teams
       };
@@ -4429,32 +4467,12 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
       ).length,
       ambiguous: allTeams.filter(
         t => t.status === "ambiguous"
+      ).length,
+      countryContextCandidates: allTeams.filter(
+        t => t.countryContextCandidateTeamId !== null
       ).length
     };
 
-    res.json({
-      ok: true,
-      diagnostic: "Phase 2 Team Identity Validation",
-      mode: "READ_ONLY",
-      season: "2026-27",
-      databaseModified: false,
-      summary,
-      pagination: {
-        teamsTableTruncated: teamResult.truncated,
-        aliasesTableTruncated: aliasResult.truncated
-      },
-      competitions: results
-    });
-
-  } catch (error) {
-    res.status(502).json({
-      ok: false,
-      diagnostic: "Phase 2 Team Identity Validation",
-      mode: "READ_ONLY",
-      error: error.message
-    });
-  }
-});
 
 // STATIC FRONTEND
 app.use(
