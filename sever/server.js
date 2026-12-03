@@ -4473,6 +4473,28 @@ app.get("/api/registry/phase2-identity-check", async (req, res) => {
       ).length
     };
 
+    res.json({
+      ok: true,
+      diagnostic: "Phase 2 Team Identity Validation",
+      mode: "READ_ONLY",
+      season: "2026-27",
+      databaseModified: false,
+      summary,
+      pagination: {
+        teamsTableTruncated: teamResult.truncated,
+        aliasesTableTruncated: aliasResult.truncated
+      },
+      competitions: results
+    });
+
+  } catch (error) {
+ res.status(502).json({
+  ok: false,
+  diagnostic: "Phase 2 Team Identity Validation",
+  mode: "READ_ONLY",
+  databaseModified: false,
+  error: error.message
+}); 
 
 // STATIC FRONTEND
 app.use(
