@@ -1,14 +1,16 @@
-
 const CACHE_NAME = "football-world-shell-v1";
 
+const BASE_URL = new URL("./", self.registration.scope);
+const API_BASE_PATH = new URL("api/", BASE_URL).pathname;
+
 const APP_FILES = [
-  "./",
-  "./index.html",
-  "./styles.css",
-  "./app.js",
-  "./manifest.webmanifest",
-  "./icon.svg"
-];
+  "",
+  "index.html",
+  "styles.css",
+  "app.js",
+  "manifest.webmanifest",
+  "icon.svg"
+].map(file => new URL(file, BASE_URL).href);
 
 // INSTALL
 self.addEventListener("install", event => {
@@ -43,10 +45,10 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
 
-  // Do not cache API requests or external websites
+  // Ignore external requests and API requests under the project base path
   if (
     url.origin !== self.location.origin ||
-    url.pathname.startsWith("/api/")
+    url.pathname.startsWith(API_BASE_PATH)
   ) {
     return;
   }
@@ -68,15 +70,20 @@ self.addEventListener("fetch", event => {
           if (cached) return cached;
 
           if (request.mode === "navigate") {
-            return caches.match("./index.html");
+            return caches.match(
+              new URL("index.html", BASE_URL).href
+            );
           }
 
-          return new Response("Offline - Please reconnect to the internet.", {
-            status: 503,
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8"
+          return new Response(
+            "Offline - Please reconnect to the internet.",
+            {
+              status: 503,
+              headers: {
+                "Content-Type": "text/plain; charset=utf-8"
+              }
             }
-          });
+          );
         })
       )
   );
