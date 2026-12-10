@@ -1174,34 +1174,66 @@ function cleanText(value) {
 }
 
 // ENGLISH TO MYANMAR TRANSLATION
+let translationLastRequestAt = 0;
+
 async function translateText(text) {
   if (!text) return "";
 
-  const shortText = text.slice(0, 300);
+  const shortText = String(text).slice(0, 300);
 
   try {
+    const waitMs = Math.max(
+      0,
+      1100 - (Date.now() - translationLastRequestAt)
+    );
+
+    if (waitMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+
     const params = new URLSearchParams({
       q: shortText,
       langpair: "en|my"
     });
 
+    translationLastRequestAt = Date.now();
+
     const response = await fetch(
-      TRANSLATE_API + "?" + params.toString()
+      TRANSLATE_API + "?" + params.toString(),
+      { signal: AbortSignal.timeout(12000) }
     );
 
     if (!response.ok) {
-      throw new Error("Translation service unavailable");
+      throw new Error("MyMemory HTTP " + response.status);
     }
 
     const data = await response.json();
 
     if (data.responseStatus !== 200) {
-      throw new Error("Translation failed");
+      throw new Error(
+        "MyMemory response " + data.responseStatus + ": " +
+        (data.responseDetails || "unknown error")
+      );
     }
 
-    return (
-      data.responseData?.translatedText || shortText
-    );
+    if (data.quotaFinished === true) {
+      throw new Error("MyMemory daily quota exhausted");
+    }
+
+    const translatedText = String(
+      data.responseData?.translatedText || ""
+    ).trim();
+
+    if (!translatedText) {
+      throw new Error("Empty translation returned");
+    }
+
+    if (translatedText === shortText.trim()) {
+      console.warn("MyMemory returned unchanged English text");
+      return shortText;
+    }
+
+    return translatedText;
 
   } catch (error) {
     console.error("Translation error:", error.message);
