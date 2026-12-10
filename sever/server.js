@@ -42,8 +42,6 @@ const NEWS_FEEDS = [
   }
 ];
 
-const TRANSLATE_API =
-  "https://api.mymemory.translated.net/get";
 // API-FOOTBALL CONNECTION TEST
 app.get("/api/test-football-api", async (req, res) => {
   try {
@@ -1173,74 +1171,6 @@ function cleanText(value) {
     .trim();
 }
 
-// ENGLISH TO MYANMAR TRANSLATION
-let translationLastRequestAt = 0;
-
-async function translateText(text) {
-  if (!text) return "";
-
-  const shortText = String(text).slice(0, 300);
-
-  try {
-    const waitMs = Math.max(
-      0,
-      1100 - (Date.now() - translationLastRequestAt)
-    );
-
-    if (waitMs > 0) {
-      await new Promise(resolve => setTimeout(resolve, waitMs));
-    }
-
-    const params = new URLSearchParams({
-      q: shortText,
-      langpair: "en|my"
-    });
-
-    translationLastRequestAt = Date.now();
-
-    const response = await fetch(
-      TRANSLATE_API + "?" + params.toString(),
-      { signal: AbortSignal.timeout(12000) }
-    );
-
-    if (!response.ok) {
-      throw new Error("MyMemory HTTP " + response.status);
-    }
-
-    const data = await response.json();
-
-    if (data.responseStatus !== 200) {
-      throw new Error(
-        "MyMemory response " + data.responseStatus + ": " +
-        (data.responseDetails || "unknown error")
-      );
-    }
-
-    if (data.quotaFinished === true) {
-      throw new Error("MyMemory daily quota exhausted");
-    }
-
-    const translatedText = String(
-      data.responseData?.translatedText || ""
-    ).trim();
-
-    if (!translatedText) {
-      throw new Error("Empty translation returned");
-    }
-
-    if (translatedText === shortText.trim()) {
-      console.warn("MyMemory returned unchanged English text");
-      return shortText;
-    }
-
-    return translatedText;
-
-  } catch (error) {
-    console.error("Translation error:", error.message);
-    return shortText;
-  }
-}
-
 // NEWS CACHE
 let newsCache = null;
 let newsCacheTime = 0;
@@ -1326,11 +1256,8 @@ async function getNews() {
   }
 
   for (const item of news) {
-    item.myTitle = await translateText(item.title);
-
-    item.myDescription = item.description
-      ? await translateText(item.description)
-      : "";
+    item.myTitle = item.title;
+    item.myDescription = item.description || "";
   }
 
   newsCache = news;
