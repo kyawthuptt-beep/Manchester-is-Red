@@ -1,0 +1,44 @@
+name: FOOTBALL WORLD Quality Monitor
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  code-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: JavaScript syntax
+        run: |
+          node --check public/app.js
+          node --check public/sw.js
+          node --check sever/server.js
+      - name: Backend package JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('sever/package.json','utf8'))"
+
+  live-api-monitor:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Render health check
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 https://manchester-is-red-1.onrender.com/api/health -o health.json
+          node -e "if (!JSON.parse(require('fs').readFileSync('health.json')).ok) process.exit(1)"
+      - name: Football news check
+        run: |
+          curl --fail --silent --show-error --retry 2 --retry-delay 10 https://manchester-is-red-1.onrender.com/api/news -o news.json
+          node -e "const d=JSON.parse(require('fs').readFileSync('news.json')); if(d.mode!=='live'||!Array.isArray(d.news)||!d.news.length||d.news.some(x=>!x.title)) process.exit(1)"
