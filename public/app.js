@@ -931,6 +931,17 @@ async function loadTable(base) {
 
   const j = await r.json();
 
+  if (j.mode !== 'live') {
+    currentStandings = [];
+    currentLeague = league;
+
+    throw Error(
+      j.mode === 'demo'
+        ? 'Standings API returned demo data; live standings are unavailable.'
+        : 'Standings API did not return live data.'
+    );
+  }
+
   const rows = Array.isArray(j.table) ? j.table : [];
 
   currentStandings = rows;
