@@ -1,5 +1,6 @@
 
 require("dotenv").config();
+const crypto = require("crypto");
 const KICKOFF_API_KEY = process.env.KICKOFF_API_KEY;
 const express = require("express");
 const cors = require("cors");
@@ -9,6 +10,39 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+const ADMIN_DIAGNOSTIC_TOKEN = process.env.ADMIN_DIAGNOSTIC_TOKEN;
+
+// Protect diagnostic and registry endpoints. Fail closed if token is unset.
+app.use((req, res, next) => {
+  const isDiagnostic =
+    /^\/api\/(?:test-|phase1-|registry\/)/.test(req.path);
+
+  if (!isDiagnostic) return next();
+
+  if (!ADMIN_DIAGNOSTIC_TOKEN) {
+    return res.status(503).json({
+      ok: false,
+      error: "Diagnostic access is disabled"
+    });
+  }
+
+  const suppliedToken = req.get("x-admin-token") || "";
+  const expected = Buffer.from(ADMIN_DIAGNOSTIC_TOKEN);
+  const supplied = Buffer.from(suppliedToken);
+
+  if (
+    supplied.length !== expected.length ||
+    !crypto.timingSafeEqual(supplied, expected)
+  ) {
+    return res.status(401).json({
+      ok: false,
+      error: "Unauthorized"
+    });
+  }
+
+  next();
+});
 
 const PORT = process.env.PORT || 3000;
 const SUPABASE_URL = process.env.SUPABASE_URL;
