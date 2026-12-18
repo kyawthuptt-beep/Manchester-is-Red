@@ -1585,7 +1585,7 @@ const teamData = openTeamProfile.teamDirectory.find(x => {
     'Error: ' + error.message;
 }
   // TEAM MATCHES
-  const profileMatchSource = homeMatches.length ? homeMatches : allMatches;
+  const profileMatchSource = homeMatchesLoaded ? homeMatches : allMatches;
   const teamMatches = profileMatchSource.filter(m =>
     normalize(m.home) === normalize(teamName) ||
     normalize(m.away) === normalize(teamName)
