@@ -1272,7 +1272,10 @@ async function autoRefreshScores() {
   scoreRefreshBusy = true;
 
   try {
-    await loadMatches(API_BASE);
+    await Promise.all([
+      loadMatches(API_BASE),
+      loadHomeMatches()
+    ]);
 
     console.log('FOOTBALL WORLD: SCORES UPDATED');
 
@@ -1581,7 +1584,8 @@ const teamData = openTeamProfile.teamDirectory.find(x => {
     'Error: ' + error.message;
 }
   // TEAM MATCHES
-  const teamMatches = allMatches.filter(m =>
+  const profileMatchSource = homeMatches.length ? homeMatches : allMatches;
+  const teamMatches = profileMatchSource.filter(m =>
     normalize(m.home) === normalize(teamName) ||
     normalize(m.away) === normalize(teamName)
   );
