@@ -17,6 +17,9 @@ let followedPlayers = JSON.parse(
   localStorage.getItem('fw-following-players') || '[]'
 );
 let allMatches = [];
+let homeMatches = [];
+let allTeams = [];
+let globalSearchInitialized = false;
 let currentStandings = [];
 let activeTeamProfile = '';
 let currentLeague = 'PL';
@@ -237,6 +240,8 @@ function renderStories() {
   list.innerHTML = filtered.length
     ? filtered.map(card).join('')
     : '<div class="empty">No matching stories / သတင်းမတွေ့ပါ။</div>';
+
+  renderHomeNews();
 }
 
 
@@ -781,6 +786,167 @@ if (selectedDate && !currentMatchSeason) {
 }
 
 
+/* =========================================
+   HOME DASHBOARD
+========================================= */
+
+function renderHomeNews() {
+  const container = $('#homeNewsPreview');
+  if (!container) return;
+
+  container.innerHTML = stories.length
+    ? stories.slice(0, 3).map(card).join('')
+    : '<div class="empty">Football news is not available right now.</div>';
+}
+
+function renderHomeDashboard() {
+  const liveContainer = $('#homeLiveMatches');
+  const todayContainer = $('#homeTodayMatches');
+  const upcomingContainer = $('#homeUpcomingMatches');
+  if (!liveContainer && !todayContainer && !upcomingContainer) return;
+
+  const source = homeMatches.length ? homeMatches : allMatches;
+  const today = todayKey();
+  const now = Date.now();
+
+  const live = source.filter(isLiveMatch);
+  const todayGames = source.filter(match => {
+    const date = getMatchDate(match.utcDate || match.date);
+    return date && dateKey(date) === today;
+  });
+
+  const upcoming = source
+    .filter(match => {
+      const date = getMatchDate(match.utcDate || match.date);
+      return date &&
+        dateKey(date) > today &&
+        !isLiveMatch(match) &&
+        !isFinishedMatch(match) &&
+        !isInterruptedMatch(match) &&
+        date.getTime() > now;
+    })
+    .sort((a, b) =>
+      new Date(a.utcDate || a.date).getTime() -
+      new Date(b.utcDate || b.date).getTime()
+    );
+
+  if (liveContainer) {
+    liveContainer.innerHTML = live.length
+      ? live.slice(0, 5).map(renderMatch).join('')
+      : '<div class="empty">No live matches right now.</div>';
+  }
+
+  if (todayContainer) {
+    todayContainer.innerHTML = todayGames.length
+      ? todayGames.slice(0, 6).map(renderMatch).join('')
+      : '<div class="empty">No matches scheduled for today.</div>';
+  }
+
+  if (upcomingContainer) {
+    upcomingContainer.innerHTML = upcoming.length
+      ? upcoming.slice(0, 6).map(renderMatch).join('')
+      : '<div class="empty">No upcoming fixtures in the next 7 days.</div>';
+  }
+}
+
+async function loadHomeMatches() {
+  const today = todayKey();
+  const end = new Date(today + 'T12:00:00');
+  end.setDate(end.getDate() + 7);
+
+  const url = new URL(API_BASE + '/matches');
+  url.searchParams.set('dateFrom', today);
+  url.searchParams.set('dateTo', dateKey(end));
+  url.searchParams.set(
+    'timezoneOffset',
+    String(new Date().getTimezoneOffset())
+  );
+
+  try {
+    const response = await fetch(url.toString(), {
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error('Home matches API: ' + response.status);
+
+    const result = await response.json();
+    if (result.mode === 'error' || !Array.isArray(result.matches)) {
+      throw new Error(result.error || 'Home matches unavailable');
+    }
+
+    homeMatches = result.matches;
+  } catch (error) {
+    console.error('Home dashboard matches:', error);
+    homeMatches = allMatches;
+  }
+
+  renderHomeDashboard();
+}
+
+/* =========================================
+   GLOBAL TEAM SEARCH
+========================================= */
+
+function renderGlobalSearchResults() {
+  const input = $('#globalSearch');
+  const results = $('#globalSearchResults');
+  if (!input || !results) return;
+
+  const query = input.value.trim().toLowerCase();
+  if (query.length < 2) {
+    results.hidden = true;
+    results.innerHTML = '';
+    return;
+  }
+
+  const matches = allTeams
+    .filter(team => {
+      const searchable = [
+        team.name,
+        team.shortName,
+        team.tla
+      ].join(' ').toLowerCase();
+      return searchable.includes(query);
+    })
+    .slice(0, 8);
+
+  results.innerHTML = matches.length
+    ? matches.map(team => `
+        <button type="button" class="search-result"
+          data-open-team="${esc(team.name)}">
+          ⚽ ${esc(team.name)}
+          ${team.tla ? '<span class="muted"> · ' + esc(team.tla) + '</span>' : ''}
+        </button>
+      `).join('')
+    : '<div class="empty">No teams found.</div>';
+
+  results.hidden = false;
+}
+
+function setupGlobalSearch() {
+  if (globalSearchInitialized) return;
+
+  const input = $('#globalSearch');
+  const results = $('#globalSearchResults');
+  if (!input || !results) return;
+
+  input.addEventListener('input', renderGlobalSearchResults);
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      results.hidden = true;
+      input.blur();
+    }
+  });
+
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.global-search')) {
+      results.hidden = true;
+    }
+  });
+
+  globalSearchInitialized = true;
+}
+
+
 async function loadTeamFilterOptions() {
   const teamFilter = $('#teamFilter');
 
@@ -804,6 +970,10 @@ async function loadTeamFilterOptions() {
     const teams = [...result.teams].sort((a, b) =>
       String(a.name).localeCompare(String(b.name))
     );
+
+    allTeams = teams;
+    openTeamProfile.teamDirectory = teams;
+    renderGlobalSearchResults();
 
     teamFilter.innerHTML =
       '<option value="">All Teams</option>' +
@@ -1039,7 +1209,9 @@ async function loadTable(base) {
 async function loadLive() {
   setupMatchFilters();
   setupFollowingTabs();
+  setupGlobalSearch();
   loadTeamFilterOptions();
+  loadHomeMatches();
 
   $('#matchList').innerHTML =
     '<div class="empty">ပွဲစဉ်များ ရယူနေသည်... / Loading fixtures...</div>';
@@ -1685,6 +1857,10 @@ document.addEventListener('click', e => {
     e.target.closest('[data-open-team]');
 
   if (teamProfileBtn) {
+    const searchInput = $('#globalSearch');
+    const searchResults = $('#globalSearchResults');
+    if (searchInput) searchInput.value = '';
+    if (searchResults) searchResults.hidden = true;
     openTeamProfile(teamProfileBtn.dataset.openTeam);
     return;
   }
