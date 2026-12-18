@@ -22,6 +22,7 @@ let allTeams = [];
 let globalSearchInitialized = false;
 let currentStandings = [];
 let activeTeamProfile = '';
+let teamProfileReturnSection = 'following';
 let currentLeague = 'PL';
 // MATCH FILTER SETTINGS
 let currentMatchType = 'ALL';
@@ -1466,6 +1467,12 @@ function renderTeamProfileFollow(team) {
 
 async function openTeamProfile(team) {
 
+  const activeSection = document.querySelector('.nav-item.active')
+    ?.getAttribute('href')?.slice(1);
+  teamProfileReturnSection = activeSection && activeSection !== 'teamProfile'
+    ? activeSection
+    : 'following';
+
   const followingSection = $('#following');
   const profileSection = $('#teamProfile');
 
@@ -1652,12 +1659,16 @@ function closeTeamProfile() {
   $('#teamProfile').hidden = true;
   $('#following').hidden = false;
 
-  $('#following').scrollIntoView({
+  const returnSection = document.getElementById(teamProfileReturnSection)
+    || $('#following');
+
+  returnSection.scrollIntoView({
     behavior: 'smooth',
     block: 'start'
   });
 
 }
+
 /* =========================================
    PLAYER FOLLOWING
 ========================================= */
