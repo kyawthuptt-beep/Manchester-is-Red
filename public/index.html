@@ -31,6 +31,16 @@
       </div>
     </div>
 
+    <div class="global-search">
+      <input
+        id="globalSearch"
+        type="search"
+        placeholder="Search teams..."
+        aria-label="Search football teams"
+        autocomplete="off">
+      <div id="globalSearchResults" class="search-results" hidden></div>
+    </div>
+
     <div class="head-actions">
       <button class="outline" id="langBtn" type="button">EN</button>
       <button class="outline" id="installBtn" type="button">Install</button>
@@ -40,6 +50,63 @@
 
   <!-- MAIN CONTENT -->
   <main class="app-main">
+
+    <!-- HOME DASHBOARD -->
+    <section class="section home-section" id="home">
+
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">ONE WORLD. ONE GAME.</span>
+          <h1 data-my="ပင်မစာမျက်နှာ" data-en="Home">ပင်မစာမျက်နှာ</h1>
+          <p class="muted"
+             data-my="ကမ္ဘာ့ဘောလုံးပွဲစဉ်များနှင့် နောက်ဆုံးသတင်းများ"
+             data-en="Your global football overview">
+            ကမ္ဘာ့ဘောလုံးပွဲစဉ်များနှင့် နောက်ဆုံးသတင်းများ
+          </p>
+        </div>
+      </div>
+
+      <section class="home-block">
+        <div class="home-block-head">
+          <h2>🔴 LIVE NOW</h2>
+          <a href="#matches">All matches →</a>
+        </div>
+        <div id="homeLiveMatches" class="match-list">
+          <div class="empty">Loading live matches...</div>
+        </div>
+      </section>
+
+      <section class="home-block">
+        <div class="home-block-head">
+          <h2>⚽ TODAY'S MATCHES</h2>
+          <a href="#matches">Match Centre →</a>
+        </div>
+        <div id="homeTodayMatches" class="match-list">
+          <div class="empty">Loading today's matches...</div>
+        </div>
+      </section>
+
+      <section class="home-block">
+        <div class="home-block-head">
+          <h2>⏳ UPCOMING</h2>
+          <a href="#matches">View fixtures →</a>
+        </div>
+        <div id="homeUpcomingMatches" class="match-list">
+          <div class="empty">Loading upcoming matches...</div>
+        </div>
+      </section>
+
+      <section class="home-block">
+        <div class="home-block-head">
+          <h2>📰 LATEST FOOTBALL NEWS</h2>
+          <a href="#news">All news →</a>
+        </div>
+        <div id="homeNewsPreview" class="news-grid">
+          <div class="empty">Loading football news...</div>
+        </div>
+      </section>
+
+    </section>
 
     <!-- MATCH CENTRE -->
     <section class="section" id="matches">
@@ -236,7 +303,7 @@
 
       <!-- LEAGUE SELECTOR -->
       <div class="league-tabs">
-        <button class="league-tab active" data-league="PL" type="button">Premier League</button>
+        <button class="league-tab" data-league="PL" type="button">Premier League</button>
         <button class="league-tab" data-league="PD" type="button">La Liga</button>
         <button class="league-tab" data-league="SA" type="button">Serie A</button>
         <button class="league-tab" data-league="BL1" type="button">Bundesliga</button>
@@ -245,10 +312,10 @@
 
 
       <!-- TABLE OUTPUT -->
-      <div class="table-wrap" id="tableWrap">
+      <div class="table-wrap" id="tableWrap" hidden>
         <div class="empty">
           <span>🏆</span>
-          <p>Loading league table...</p>
+          <p>Select a league to view its standings.</p>
         </div>
       </div>
 
@@ -585,15 +652,14 @@
 
   <!-- BOTTOM NAVIGATION -->
   <nav class="bottom-nav" aria-label="Main navigation">
-
-    <a class="nav-item active" href="#matches">
-      <span class="nav-icon">⚽</span>
-      <span data-my="ပွဲစဉ်" data-en="Matches">ပွဲစဉ်</span>
+    <a class="nav-item active" href="#home">
+      <span class="nav-icon">🏠</span>
+      <span data-my="ပင်မ" data-en="Home">ပင်မ</span>
     </a>
 
-    <a class="nav-item" href="#news">
-      <span class="nav-icon">📰</span>
-      <span data-my="သတင်း" data-en="News">သတင်း</span>
+    <a class="nav-item" href="#matches">
+      <span class="nav-icon">⚽</span>
+      <span data-my="ပွဲစဉ်" data-en="Matches">ပွဲစဉ်</span>
     </a>
 
     <a class="nav-item" href="#table">
@@ -601,16 +667,15 @@
       <span data-my="လိဂ်" data-en="Leagues">လိဂ်</span>
     </a>
 
+    <a class="nav-item" href="#news">
+      <span class="nav-icon">📰</span>
+      <span data-my="သတင်း" data-en="News">သတင်း</span>
+    </a>
+
     <a class="nav-item" href="#following">
       <span class="nav-icon">⭐</span>
-      <span data-my="အသင်းများ" data-en="Following">အသင်းများ</span>
+      <span data-my="လိုက်ကြည့်ရန်" data-en="Following">လိုက်ကြည့်ရန်</span>
     </a>
-
-    <a class="nav-item" href="#more">
-      <span class="nav-icon">☰</span>
-      <span data-my="အခြား" data-en="More">အခြား</span>
-    </a>
-
   </nav>
 
 
