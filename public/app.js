@@ -484,6 +484,18 @@ function isFinishedMatch(m) {
   return String(m.status || '').toUpperCase() === 'FINISHED';
 }
 
+function isPostponedMatch(m) {
+  return String(m.status || '').toUpperCase() === 'POSTPONED';
+}
+
+function isSuspendedMatch(m) {
+  return String(m.status || '').toUpperCase() === 'SUSPENDED';
+}
+
+function isInterruptedMatch(m) {
+  return isPostponedMatch(m) || isSuspendedMatch(m);
+}
+
 
 function isFollowed(name) {
   return followedTeams.some(
@@ -507,7 +519,11 @@ function renderMatch(m) {
     ? 'live'
     : isFinishedMatch(m)
       ? 'finished'
-      : 'scheduled';
+      : isPostponedMatch(m)
+        ? 'postponed'
+        : isSuspendedMatch(m)
+          ? 'suspended'
+          : 'scheduled';
 
   // EVENT MINUTE
   function eventMinute(event) {
@@ -624,7 +640,7 @@ function renderMatch(m) {
         </div>
       ` : ''}
 
-      <small>${esc(formatMatchDate(m.date))}</small>
+      <small>${esc(formatMatchDate(m.utcDate || m.date))}</small>
 
       <div>
 
@@ -650,14 +666,16 @@ function renderMatches() {
 
   } else if (currentMatchType === 'UPCOMING') {
     arr = arr.filter(m =>
-      !isLiveMatch(m) && !isFinishedMatch(m)
+      !isLiveMatch(m) &&
+      !isFinishedMatch(m) &&
+      !isInterruptedMatch(m)
     );
   }
 
 // FILTER BY SELECTED DATE (LOCAL TIMEZONE)
 if (selectedDate && !currentMatchSeason) {
   arr = arr.filter(m => {
-    const d = getMatchDate(m.date);
+    const d = getMatchDate(m.utcDate || m.date);
 
     if (!d) return false;
 
@@ -676,8 +694,12 @@ if (selectedDate && !currentMatchSeason) {
 
   const finishedMatches = arr.filter(isFinishedMatch);
 
+  const interruptedMatches = arr.filter(isInterruptedMatch);
+
   const upcomingMatches = arr.filter(m =>
-    !isLiveMatch(m) && !isFinishedMatch(m)
+    !isLiveMatch(m) &&
+    !isFinishedMatch(m) &&
+    !isInterruptedMatch(m)
   );
 
   // GROUP MATCHES BY LEAGUE
@@ -718,7 +740,7 @@ if (selectedDate && !currentMatchSeason) {
     `).join('');
   }
 
-  // ALWAYS SHOW ALL THREE CATEGORIES
+  // ALWAYS SHOW ALL FOUR CATEGORIES
   const html = `
 
     <section class="match-category live-category">
@@ -734,6 +756,14 @@ if (selectedDate && !currentMatchSeason) {
       ${renderLeagueGroups(
         finishedMatches,
         'ပြီးဆုံးသွားသောပွဲ မရှိသေးပါ။ / No finished results.'
+      )}
+    </section>
+
+    <section class="match-category interrupted-category">
+      <h2>⚠️ POSTPONED / SUSPENDED</h2>
+      ${renderLeagueGroups(
+        interruptedMatches,
+        'ရွှေ့ဆိုင်းထားသော သို့မဟုတ် ရပ်နားထားသောပွဲ မရှိသေးပါ။ / No postponed or suspended matches.'
       )}
     </section>
 

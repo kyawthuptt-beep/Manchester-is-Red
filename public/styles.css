@@ -1304,8 +1304,22 @@ select:focus-visible {
   color: var(--green);
 }
 
+/* Postponed and suspended matches */
+.match-category:has(.match .postponed) > h2,
+.match-category:has(.match .suspended) > h2 {
+  color: var(--yellow);
+}
+
+.match .postponed {
+  color: var(--yellow);
+}
+
+.match .suspended {
+  color: #ff9f43;
+}
+
 /* Upcoming fixtures */
-.match-category:last-child > h2 {
+.match-category.upcoming-category > h2 {
   color: var(--yellow);
 }
 

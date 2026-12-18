@@ -1340,6 +1340,23 @@ app.get("/api/matches", async (req, res) => {
       teamId
     } = req.query;
 
+    const timezoneOffset =
+      req.query.timezoneOffset === undefined
+        ? 0
+        : Number(req.query.timezoneOffset);
+
+    if (
+      !Number.isInteger(timezoneOffset) ||
+      timezoneOffset < -840 ||
+      timezoneOffset > 840
+    ) {
+      return res.status(400).json({
+        mode: "error",
+        error: "Invalid timezoneOffset",
+        matches: []
+      });
+    }
+
     const isValidDate = value =>
       /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       !isNaN(Date.parse(value)) &&
@@ -1440,18 +1457,36 @@ app.get("/api/matches", async (req, res) => {
     }
 
     if (hasExplicitDate) {
+      const utcStart = Date.parse(dateFrom + "T00:00:00.000Z")
+        + timezoneOffset * 60000;
+      const utcEnd = Date.parse(dateTo + "T23:59:59.999Z")
+        + timezoneOffset * 60000;
+
+      dateFrom = new Date(utcStart).toISOString().slice(0, 10);
+      dateTo = new Date(utcEnd).toISOString().slice(0, 10);
+
       params.set("dateFrom", dateFrom);
       params.set("dateTo", dateTo);
 
     } else if (season === undefined) {
-      const today = new Date();
+      const localToday = new Date(
+        Date.now() - timezoneOffset * 60000
+      );
 
-      dateFrom = today.toISOString().slice(0, 10);
+      const localDateFrom = localToday.toISOString().slice(0, 10);
 
-      const nextWeek = new Date(today);
-      nextWeek.setUTCDate(nextWeek.getUTCDate() + 7);
+      const localNextWeek = new Date(localToday);
+      localNextWeek.setUTCDate(localNextWeek.getUTCDate() + 7);
 
-      dateTo = nextWeek.toISOString().slice(0, 10);
+      const localDateTo = localNextWeek.toISOString().slice(0, 10);
+
+      const utcStart = Date.parse(localDateFrom + "T00:00:00.000Z")
+        + timezoneOffset * 60000;
+      const utcEnd = Date.parse(localDateTo + "T23:59:59.999Z")
+        + timezoneOffset * 60000;
+
+      dateFrom = new Date(utcStart).toISOString().slice(0, 10);
+      dateTo = new Date(utcEnd).toISOString().slice(0, 10);
 
       params.set("dateFrom", dateFrom);
       params.set("dateTo", dateTo);
@@ -1509,24 +1544,7 @@ app.get("/api/matches", async (req, res) => {
     );
 
     const matches = rawMatches.map(item => {
-      const statusCode = item.status || "SCHEDULED";
-
-      let status = "SCHEDULED";
-
-      if (statusCode === "IN_PLAY") {
-        status = "IN_PLAY";
-      } else if (
-        statusCode === "PAUSED" ||
-        statusCode === "HALF_TIME"
-      ) {
-        status = "HALF_TIME";
-      } else if (statusCode === "FINISHED") {
-        status = "FINISHED";
-      } else if (
-        ["SUSPENDED", "POSTPONED"].includes(statusCode)
-      ) {
-        status = "PAUSED";
-      }
+      const status = String(item.status || "SCHEDULED").toUpperCase();
 
       const scoreData = item.score || {};
 
@@ -1560,6 +1578,9 @@ app.get("/api/matches", async (req, res) => {
                 timeZone: "UTC"
               }) + " UTC"
             : "TBC",
+        utcDate: kickoff && !isNaN(kickoff.getTime())
+          ? kickoff.toISOString()
+          : null,
 
         competition:
           item.competition?.name || "Competition",
