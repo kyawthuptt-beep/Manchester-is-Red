@@ -1041,11 +1041,8 @@ async function loadLive() {
   setupFollowingTabs();
   loadTeamFilterOptions();
 
-$('#matchList').innerHTML =
+  $('#matchList').innerHTML =
     '<div class="empty">ပွဲစဉ်များ ရယူနေသည်... / Loading fixtures...</div>';
-
-  $('#tableWrap').innerHTML =
-    '<div class="empty">အမှတ်ပေးဇယား ရယူနေသည်... / Loading table...</div>';
 
   $('#apiDot').classList.remove('ok');
   $('#apiStatus').textContent = 'CHECKING API...';
@@ -1066,79 +1063,32 @@ $('#matchList').innerHTML =
       throw Error('API is not live');
     }
 
-    const results = await Promise.allSettled([
-      loadMatches(API_BASE),
-      loadTable(API_BASE)
-    ]);
+    await loadMatches(API_BASE);
 
-    const matchesOK = results[0].status === 'fulfilled';
-    const tableOK = results[1].status === 'fulfilled';
-
-    if (matchesOK && tableOK) {
-      $('#apiDot').classList.add('ok');
-      $('#apiStatus').textContent =
-        t('Live Data ချိတ်ဆက်ထားသည်', 'LIVE DATA CONNECTED');
-      $('#dataMode').textContent = 'LIVE';
-
-    } else {
-      $('#apiDot').classList.remove('ok');
-      $('#apiStatus').textContent = 'PARTIAL API ERROR';
-      $('#dataMode').textContent = 'PARTIAL';
-
-      if (!matchesOK) {
-        const error = results[0].reason;
-
-        $('#matchList').innerHTML =
-          '<div class="empty">' +
-          esc(isOfflineError(error)
-            ? offlineMessage()
-            : 'Fixtures unavailable. Please try again.') +
-          '</div>';
-      }
-
-      if (!tableOK) {
-        const error = results[1].reason;
-
-        $('#tableWrap').innerHTML =
-          '<div class="empty">' +
-          esc(isOfflineError(error)
-            ? offlineMessage()
-            : 'Standings unavailable. Please try again.') +
-          '</div>';
-      }
-    }
+    $('#apiDot').classList.add('ok');
+    $('#apiStatus').textContent =
+      t('Live Data ချိတ်ဆက်ထားသည်', 'LIVE DATA CONNECTED');
+    $('#dataMode').textContent = 'LIVE';
 
   } catch (e) {
     console.error('API connection error:', e);
-
     $('#apiDot').classList.remove('ok');
 
     if (isOfflineError(e)) {
       $('#apiStatus').textContent = 'OFFLINE';
       $('#dataMode').textContent = 'OFFLINE';
-
       $('#matchList').innerHTML =
         '<div class="empty">' + esc(offlineMessage()) + '</div>';
-
-      $('#tableWrap').innerHTML =
-        '<div class="empty">' + esc(offlineMessage()) + '</div>';
-
     } else {
       $('#apiStatus').textContent = 'API CONNECTION ERROR';
       $('#dataMode').textContent = 'ERROR';
-
       $('#matchList').innerHTML =
         '<div class="empty">Fixtures unavailable. Please try again.</div>';
-
-      $('#tableWrap').innerHTML =
-        '<div class="empty">Standings unavailable. Please try again.</div>';
     }
   }
 
   stamp();
 }
-
-
 /* =========================================
    AUTO REFRESH
 ========================================= */
