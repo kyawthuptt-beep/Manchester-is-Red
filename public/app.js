@@ -18,6 +18,7 @@ let followedPlayers = JSON.parse(
 );
 let allMatches = [];
 let homeMatches = [];
+let homeMatchesLoaded = false;
 let allTeams = [];
 let globalSearchInitialized = false;
 let currentStandings = [];
@@ -648,8 +649,6 @@ function renderMatch(m) {
 
       <small>${esc(formatMatchDate(m.utcDate || m.date))}</small>
 
-      <div>
-
     </article>
   `;
 }
@@ -806,7 +805,7 @@ function renderHomeDashboard() {
   const upcomingContainer = $('#homeUpcomingMatches');
   if (!liveContainer && !todayContainer && !upcomingContainer) return;
 
-  const source = homeMatches.length ? homeMatches : allMatches;
+  const source = homeMatchesLoaded ? homeMatches : allMatches;
   const today = todayKey();
   const now = Date.now();
 
@@ -875,8 +874,10 @@ async function loadHomeMatches() {
     }
 
     homeMatches = result.matches;
+    homeMatchesLoaded = true;
   } catch (error) {
     console.error('Home dashboard matches:', error);
+    homeMatchesLoaded = false;
     homeMatches = allMatches;
   }
 
