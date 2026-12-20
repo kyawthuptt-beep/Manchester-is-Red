@@ -1149,6 +1149,20 @@ async function loadTable(base) {
   currentStandings = rows;
   currentLeague = league;
 
+  const leagueTeams = $('#leagueTeams');
+  if (leagueTeams) {
+    leagueTeams.innerHTML = rows.length
+      ? rows.map(x => `
+          <button
+            type="button"
+            class="league-team-link"
+            data-open-team="${esc(x.team)}">
+            ⚽ ${esc(x.team)}
+          </button>
+        `).join('')
+      : '<div class="empty">No teams are available for this league.</div>';
+  }
+
   if (!rows.length) {
     $('#tableWrap').innerHTML =
       '<div class="empty">No league table data.</div>';
@@ -1940,8 +1954,19 @@ document.querySelectorAll('.league-tab').forEach(tab => {
 
     tab.classList.add('active');
 
-    $('#tableWrap').innerHTML =
-      '<div class="empty">Loading league table...</div>';
+    const tableWrap = $('#tableWrap');
+    const leagueTeams = $('#leagueTeams');
+
+    if (tableWrap) {
+      tableWrap.hidden = false;
+      tableWrap.innerHTML =
+        '<div class="empty">Loading league table...</div>';
+    }
+
+    if (leagueTeams) {
+      leagueTeams.innerHTML =
+        '<div class="empty">Loading league teams...</div>';
+    }
 
     try {
       await loadTable(API_BASE);
@@ -1949,8 +1974,15 @@ document.querySelectorAll('.league-tab').forEach(tab => {
     } catch (e) {
       console.error(e);
 
-      $('#tableWrap').innerHTML =
-        '<div class="empty">Could not load league table.</div>';
+      if (tableWrap) {
+        tableWrap.innerHTML =
+          '<div class="empty">Could not load league table.</div>';
+      }
+
+      if (leagueTeams) {
+        leagueTeams.innerHTML =
+          '<div class="empty">League teams are unavailable right now.</div>';
+      }
     }
 
   });
