@@ -537,6 +537,39 @@ a {
   color: white;
 }
 
+.league-team-directory {
+  margin: 4px 0 16px;
+}
+
+.league-team-directory h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.league-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.league-team-link {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.league-team-link:active {
+  border-color: var(--red);
+  background: var(--surface-2);
+}
+
 .table-wrap {
   width: 100%;
   overflow-x: auto;
