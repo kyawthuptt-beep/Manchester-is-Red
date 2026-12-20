@@ -537,6 +537,39 @@ a {
   color: white;
 }
 
+.league-team-directory {
+  margin: 4px 0 16px;
+}
+
+.league-team-directory h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.league-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.league-team-link {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.league-team-link:active {
+  border-color: var(--red);
+  background: var(--surface-2);
+}
+
 .table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1457,4 +1490,129 @@ select:focus-visible {
 
 .match-team-button b {
   text-align: center;
+}
+
+
+/* =========================================
+   HOME DASHBOARD
+========================================= */
+
+.home-block {
+  margin-top: 24px;
+}
+
+.home-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.home-block-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.home-block-head a {
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.home-block .match-list,
+.home-block .news-grid {
+  grid-template-columns: 1fr;
+}
+
+.home-section .match {
+  margin: 0;
+}
+
+.home-section .empty {
+  padding: 18px;
+}
+
+/* =========================================
+   HEADER GLOBAL SEARCH
+========================================= */
+
+.global-search {
+  position: relative;
+  flex: 1;
+  min-width: 90px;
+  max-width: 260px;
+}
+
+.global-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.global-search input:focus {
+  border-color: var(--red);
+}
+
+.search-results {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 300;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.search-results[hidden] {
+  display: none;
+}
+
+.search-result {
+  display: block;
+  width: 100%;
+  padding: 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+}
+
+.search-result:hover {
+  background: var(--surface-2);
+}
+
+/* =========================================
+   MOBILE HOME AND SEARCH
+========================================= */
+
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .global-search {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+
+  .home-block-head h2 {
+    font-size: 13px;
+  }
 }
