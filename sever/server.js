@@ -4673,9 +4673,13 @@ app.get("*", (req, res) => {
   );
 });
 
-// START SERVER — MUST BE LAST
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(
-    `FOOTBALL WORLD listening on ${PORT}`
-  );
-});
+// START SERVER when run directly. Export app for isolated automated tests.
+if (require.main === module) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(
+      `FOOTBALL WORLD listening on ${PORT}`
+    );
+  });
+}
+
+module.exports = app;
