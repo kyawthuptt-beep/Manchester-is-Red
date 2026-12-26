@@ -156,7 +156,8 @@ test("GET /api/live-football handles mapping, cache, upstream errors, concurrent
   const pendingFirst = getLiveMatches();
   await upstreamStarted;
   const pendingSecond = getLiveMatches();
-  await new Promise(resolve => setImmediate(resolve));
+  // Allow the second HTTP request to reach Express and join the in-flight promise.
+  await new Promise(resolve => setTimeout(resolve, 100));
   releaseFailure();
 
   const [concurrentFirst, concurrentSecond] = await Promise.all([
