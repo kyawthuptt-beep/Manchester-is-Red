@@ -188,6 +188,10 @@ test("GET /api/live-football handles mapping, cache, upstream errors, concurrent
   ]);
   assert.equal(concurrentFirst.status, 502);
   assert.equal(concurrentSecond.status, 502);
+  const concurrentFirstBody = await concurrentFirst.json();
+  const concurrentSecondBody = await concurrentSecond.json();
+  assert.deepEqual(concurrentFirstBody.matches, first.matches);
+  assert.deepEqual(concurrentSecondBody.matches, first.matches);
 
   // The two concurrent requests must have caused only one upstream call.
   assert.equal(upstreamCalls, 5);
