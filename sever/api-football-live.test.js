@@ -130,6 +130,28 @@ test("GET /api/live-football handles mapping, cache, upstream errors, concurrent
   // On upstream failure, keep the last known good cache available as fallback.
   assert.deepEqual(errorBody.matches, first.matches);
 
+  // A successful HTTP response with an invalid payload must fail safely.
+  mockNow += 15 * 60 * 1000 + 1;
+  upstreamHandler = async () => new Response(JSON.stringify({ errors: {}, response: null }), {
+    status: 200,
+    headers: { "content-type": "application/json" }
+  });
+  const invalidPayloadResponse = await getLiveMatches();
+  assert.equal(invalidPayloadResponse.status, 502);
+  const invalidPayloadBody = await invalidPayloadResponse.json();
+  assert.equal(invalidPayloadBody.mode, "error");
+  assert.deepEqual(invalidPayloadBody.matches, first.matches);
+
+  // Network failures must become controlled 502 responses.
+  mockNow += 15 * 60 * 1000 + 1;
+  upstreamHandler = async () => { throw new Error("mock network failure"); };
+  const networkErrorResponse = await getLiveMatches();
+  assert.equal(networkErrorResponse.status, 502);
+  const networkErrorBody = await networkErrorResponse.json();
+  assert.equal(networkErrorBody.mode, "error");
+  assert.match(networkErrorBody.error, /mock network failure/);
+  assert.deepEqual(networkErrorBody.matches, first.matches);
+
   // Concurrent requests share one upstream request and one counter increment,
   // including when that shared upstream request fails.
   mockNow += 15 * 60 * 1000 + 1;
@@ -168,7 +190,7 @@ test("GET /api/live-football handles mapping, cache, upstream errors, concurrent
   assert.equal(concurrentSecond.status, 502);
 
   // The two concurrent requests must have caused only one upstream call.
-  assert.equal(upstreamCalls, 3);
+  assert.equal(upstreamCalls, 5);
 
   // Advance just beyond the cache TTL for each successful upstream request.
   // Starting from one counted success, both failures should have been rolled
@@ -194,5 +216,5 @@ test("GET /api/live-football handles mapping, cache, upstream errors, concurrent
   assert.equal(limited.mode, "rate_limited");
   assert.equal(limited.dailyRequests, 90);
   assert.equal(limited.dailyLimit, 90);
-  assert.equal(upstreamCalls, 92);
+  assert.equal(upstreamCalls, 94);
 });
