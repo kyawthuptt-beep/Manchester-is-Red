@@ -269,7 +269,7 @@ app.get("/api/live-football", async (req, res) => {
         mode: "error",
         source: "API-Football",
         error: error.message,
-        matches: []
+        matches: apiFootballLiveCache?.matches || []
       });
     }
   }
