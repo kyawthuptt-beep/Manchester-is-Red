@@ -214,6 +214,154 @@ const demoTable = [
   }
 ];
 
+// API-FOOTBALL LIVE MATCHES (SEPARATE, CACHED PROVIDER)
+const API_FOOTBALL_LIVE_CACHE_TTL = 15 * 60 * 1000;
+const API_FOOTBALL_DAILY_SOFT_LIMIT = 90;
+let apiFootballLiveCache = null;
+let apiFootballLiveRequest = null;
+let apiFootballUsageDay = new Date().toISOString().slice(0, 10);
+let apiFootballDailyRequests = 0;
+
+app.get("/api/live-football", async (req, res) => {
+  if (!API_FOOTBALL_KEY) {
+    return res.status(503).json({
+      mode: "unavailable",
+      source: "API-Football",
+      error: "API_FOOTBALL_KEY is missing",
+      matches: []
+    });
+  }
+
+  const now = Date.now();
+  const today = new Date(now).toISOString().slice(0, 10);
+
+  if (today !== apiFootballUsageDay) {
+    apiFootballUsageDay = today;
+    apiFootballDailyRequests = 0;
+  }
+
+  if (
+    apiFootballLiveCache &&
+    now - apiFootballLiveCache.time < API_FOOTBALL_LIVE_CACHE_TTL
+  ) {
+    return res.json({
+      mode: "live",
+      source: "API-Football",
+      cached: true,
+      cacheAgeSeconds: Math.floor((now - apiFootballLiveCache.time) / 1000),
+      total: apiFootballLiveCache.matches.length,
+      matches: apiFootballLiveCache.matches
+    });
+  }
+
+  if (apiFootballLiveRequest) {
+    try {
+      const result = await apiFootballLiveRequest;
+      return res.json({
+        mode: "live",
+        source: "API-Football",
+        cached: true,
+        total: result.matches.length,
+        matches: result.matches
+      });
+    } catch (error) {
+      return res.status(502).json({
+        mode: "error",
+        source: "API-Football",
+        error: error.message,
+        matches: []
+      });
+    }
+  }
+
+  if (apiFootballDailyRequests >= API_FOOTBALL_DAILY_SOFT_LIMIT) {
+    return res.status(429).json({
+      mode: "rate_limited",
+      source: "API-Football",
+      error: "Daily API-Football request safety limit reached",
+      dailyRequests: apiFootballDailyRequests,
+      dailyLimit: API_FOOTBALL_DAILY_SOFT_LIMIT,
+      matches: apiFootballLiveCache?.matches || []
+    });
+  }
+
+  apiFootballDailyRequests += 1;
+
+  apiFootballLiveRequest = (async () => {
+    const response = await fetch(
+      "https://v3.football.api-sports.io/fixtures?live=all",
+      {
+        headers: {
+          "x-apisports-key": API_FOOTBALL_KEY
+        },
+        signal: AbortSignal.timeout(15000)
+      }
+    );
+
+    const data = await response.json();
+    const hasErrors =
+      data.errors &&
+      typeof data.errors === "object" &&
+      Object.keys(data.errors).length > 0;
+
+    if (!response.ok || hasErrors || !Array.isArray(data.response)) {
+      throw new Error(
+        JSON.stringify(data.errors || data.message || "Invalid API-Football response")
+      );
+    }
+
+    const matches = data.response.map(item => ({
+      id: item.fixture?.id,
+      date: item.fixture?.date || null,
+      league: item.league?.name || "Unknown",
+      country: item.league?.country || "",
+      home: item.teams?.home?.name || "TBC",
+      homeLogo: item.teams?.home?.logo || "",
+      away: item.teams?.away?.name || "TBC",
+      awayLogo: item.teams?.away?.logo || "",
+      homeScore: item.goals?.home ?? null,
+      awayScore: item.goals?.away ?? null,
+      score:
+        item.goals?.home != null && item.goals?.away != null
+          ? `${item.goals.home} - ${item.goals.away}`
+          : "—",
+      status: item.fixture?.status?.short || "",
+      statusText: item.fixture?.status?.long || "",
+      minute: item.fixture?.status?.elapsed ?? null
+    }));
+
+    apiFootballLiveCache = {
+      time: Date.now(),
+      matches
+    };
+
+    return { matches };
+  })();
+
+  try {
+    const result = await apiFootballLiveRequest;
+    return res.json({
+      mode: "live",
+      source: "API-Football",
+      cached: false,
+      dailyRequests: apiFootballDailyRequests,
+      dailySoftLimit: API_FOOTBALL_DAILY_SOFT_LIMIT,
+      total: result.matches.length,
+      matches: result.matches
+    });
+  } catch (error) {
+    apiFootballDailyRequests = Math.max(0, apiFootballDailyRequests - 1);
+    return res.status(502).json({
+      mode: "error",
+      source: "API-Football",
+      error: error.message,
+      matches: apiFootballLiveCache?.matches || []
+    });
+  } finally {
+    apiFootballLiveRequest = null;
+  }
+});
+
 // DATE HELPER
 function formatDate(date) {
   return date.toISOString().slice(0, 10);
