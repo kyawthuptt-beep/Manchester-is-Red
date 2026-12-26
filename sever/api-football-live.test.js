@@ -7,7 +7,7 @@ const upstreamUrl = "https://v3.football.api-sports.io/fixtures?live=all";
 const originalFetch = global.fetch;
 const originalDateNow = Date.now;
 const currentUtcDay = new Date().toISOString().slice(0, 10);
-let mockNow = Date.parse(currentUtcDay + "T12:00:00.000Z");
+let mockNow = Date.parse(currentUtcDay + "T00:01:00.000Z");
 Date.now = () => mockNow;
 
 let upstreamCalls = 0;
