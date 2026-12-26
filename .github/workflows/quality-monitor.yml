@@ -32,7 +32,7 @@ jobs:
       - name: Install backend dependencies for isolated tests
         run: npm install --prefix sever --no-package-lock --ignore-scripts --no-audit --no-fund
       - name: API-Football live endpoint mock test
-        run: node --test sever/api-football-live.test.js
+        run: node --test sever/api-football-live.test.js sever/api-football-live-missing-key.test.js
 
   live-api-monitor:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
