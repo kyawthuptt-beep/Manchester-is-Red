@@ -127,7 +127,8 @@ test("GET /api/live-football handles mapping, cache, upstream errors, concurrent
   const errorBody = await errorResponse.json();
   assert.equal(errorBody.mode, "error");
   assert.equal(errorBody.source, "API-Football");
-  assert.deepEqual(errorBody.matches, []);
+  // On upstream failure, keep the last known good cache available as fallback.
+  assert.deepEqual(errorBody.matches, first.matches);
 
   // Concurrent requests share one upstream request and one counter increment,
   // including when that shared upstream request fails.
