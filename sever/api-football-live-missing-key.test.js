@@ -13,7 +13,7 @@ test("GET /api/live-football returns 503 when API_FOOTBALL_KEY is missing", () =
     "  } catch (error) { console.error(error); process.exitCode = 1; }",
     "  finally { server.close(); }",
     "});"
-  ].join("\\n");
+  ].join("\n");
   const env = { ...process.env, API_FOOTBALL_KEY: "" };
   const result = spawnSync(process.execPath, ["-e", script], {
     cwd: __dirname,
