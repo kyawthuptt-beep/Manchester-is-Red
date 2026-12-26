@@ -29,6 +29,10 @@ jobs:
           node --check sever/server.js
       - name: Backend package JSON
         run: node -e "JSON.parse(require('fs').readFileSync('sever/package.json','utf8'))"
+      - name: Install backend dependencies for isolated tests
+        run: npm install --prefix sever --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: API-Football live endpoint mock test
+        run: node --test sever/api-football-live.test.js
 
   live-api-monitor:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
