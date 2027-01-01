@@ -508,8 +508,9 @@ function isFollowed(name) {
 function renderMatch(m) {
   const home = String(m.home || 'TBC');
   const away = String(m.away || 'TBC');
-
   const status = String(m.status || 'SCHEDULED').toUpperCase();
+  const kickoff = getMatchDate(m.utcDate || m.date);
+  const hasScore = Boolean(m.score && m.score !== '—');
 
   const liveMinute = isLiveMatch(m) && m.minute != null
     ? `${m.minute}${m.injuryTime ? `+${m.injuryTime}` : ''}′`
@@ -525,25 +526,37 @@ function renderMatch(m) {
           ? 'suspended'
           : 'scheduled';
 
-  // EVENT MINUTE
+  const statusLabel = isLiveMatch(m)
+    ? (status === 'HALF_TIME' ? 'HT' : (liveMinute || 'LIVE'))
+    : isFinishedMatch(m)
+      ? 'FT'
+      : isPostponedMatch(m)
+        ? 'PPD'
+        : isSuspendedMatch(m)
+          ? 'SUSP'
+          : status === 'CANCELLED'
+            ? 'CANCELLED'
+            : '';
+
+  const centerLabel = hasScore
+    ? m.score
+    : kickoff
+      ? kickoff.toLocaleTimeString(undefined, {
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      : '—';
+
   function eventMinute(event) {
     if (event.minute == null) return '';
-
-    return `${event.minute}${
-      event.injuryTime ? `+${event.injuryTime}` : ''
-    }′`;
+    return `${event.minute}${event.injuryTime ? `+${event.injuryTime}` : ''}′`;
   }
 
-  // GOAL EVENTS
   const goals = Array.isArray(m.goals) ? m.goals : [];
-
   const goalEvents = goals.map(goal => {
     const minute = eventMinute(goal);
     const scorer = goal.scorer || 'Unknown';
-    const team = goal.team || '';
-
     const goalType = String(goal.type || '').toUpperCase();
-
     const typeLabel = goalType === 'PENALTY'
       ? ' (P)'
       : goalType === 'OWN'
@@ -551,99 +564,56 @@ function renderMatch(m) {
         : '';
 
     return `
-      <div class="match-event goal-event">
+      <span class="match-event goal-event">
         <span class="event-icon">⚽</span>
         <span class="event-minute">${esc(minute)}</span>
         <span class="event-player">${esc(scorer + typeLabel)}</span>
-        <span class="event-team">${esc(team)}</span>
-      </div>
+      </span>
     `;
   }).join('');
 
-  // RED CARD EVENTS ONLY
-  const redCards = Array.isArray(m.redCards)
-    ? m.redCards
-    : [];
-
-  const redCardEvents = redCards.map(card => {
-    const minute = eventMinute(card);
-    const player = card.player || 'Unknown';
-    const team = card.team || '';
-
-    return `
-      <div class="match-event red-card-event">
-        <span class="event-icon">🟥</span>
-        <span class="event-minute">${esc(minute)}</span>
-        <span class="event-player">${esc(player)}</span>
-        <span class="event-team">${esc(team)}</span>
-      </div>
-    `;
-  }).join('');
+  const redCards = Array.isArray(m.redCards) ? m.redCards : [];
+  const redCardEvents = redCards.map(card => `
+    <span class="match-event red-card-event">
+      <span class="event-icon">🟥</span>
+      <span class="event-minute">${esc(eventMinute(card))}</span>
+      <span class="event-player">${esc(card.player || 'Unknown')}</span>
+    </span>
+  `).join('');
 
   const matchEvents = goalEvents + redCardEvents;
 
   return `
     <article class="match">
-
       <div class="match-head">
-        <span>${esc(m.competition || 'MATCH')}</span>
-
-        <span class="${statusClass}">
-          ${esc(status)}
-          ${liveMinute ? ' • ' + esc(liveMinute) : ''}
-        </span>
+        ${statusLabel
+          ? `<span class="match-status ${statusClass}">${esc(statusLabel)}</span>`
+          : '<span class="match-status scheduled" aria-hidden="true"></span>'}
       </div>
 
-      
-<div class="match-teams">
+      <div class="match-teams">
+        <button
+          type="button"
+          class="match-team team-profile-link match-team-button home-team"
+          data-open-team="${esc(home)}"
+          aria-label="${esc(home)} team profile">
+          ${m.homeLogo ? `<img src="${safeUrl(m.homeLogo)}" alt="" class="team-logo" loading="lazy">` : ''}
+          <b>${esc(home)}</b>
+        </button>
 
-  <button
-    type="button"
-    class="match-team team-profile-link match-team-button"
-    data-open-team="${esc(home)}">
+        <span class="score ${hasScore ? 'has-score' : 'kickoff-time'}">${esc(centerLabel)}</span>
 
-    ${m.homeLogo ? `
-      <img
-        src="${safeUrl(m.homeLogo)}"
-        alt="${esc(home)}"
-        class="team-logo">
-    ` : ''}
+        <button
+          type="button"
+          class="match-team team-profile-link match-team-button away-team"
+          data-open-team="${esc(away)}"
+          aria-label="${esc(away)} team profile">
+          ${m.awayLogo ? `<img src="${safeUrl(m.awayLogo)}" alt="" class="team-logo" loading="lazy">` : ''}
+          <b>${esc(away)}</b>
+        </button>
+      </div>
 
-    <b>${esc(home)}</b>
-  </button>
-
-  <span class="score">
-    ${esc(m.score || '—')}
-  </span>
-
-  <button
-    type="button"
-    class="match-team team-profile-link match-team-button"
-    data-open-team="${esc(away)}">
-
-    ${m.awayLogo ? `
-      <img
-        src="${safeUrl(m.awayLogo)}"
-        alt="${esc(away)}"
-        class="team-logo">
-    ` : ''}
-
-    <b>${esc(away)}</b>
-  </button>
-
-</div>
-
-
-      ${matchEvents ? `
-        <div class="match-events">
-          ${matchEvents}
-        </div>
-      ` : ''}
-
-      <small>${esc(formatMatchDate(m.utcDate || m.date))}</small>
-
-      <div>
-
+      ${matchEvents ? `<div class="match-events">${matchEvents}</div>` : ''}
     </article>
   `;
 }
@@ -716,12 +686,25 @@ function renderMatches() {
       groups.get(league).push(match);
     });
 
-    return [...groups.entries()].map(([league, leagueMatches]) => `
-      <section class="match-group">
-        <h3>${esc(league)}</h3>
-        ${leagueMatches.map(renderMatch).join('')}
-      </section>
-    `).join('');
+    return [...groups.entries()].map(([league, leagueMatches]) => {
+      const first = leagueMatches[0] || {};
+      const country = first.competitionCountry
+        ? first.competitionCountry + ' - '
+        : '';
+      const emblem = first.competitionLogo
+        ? `<img src="${safeUrl(first.competitionLogo)}" alt="" class="competition-logo" loading="lazy">`
+        : '';
+
+      return `
+        <section class="match-group">
+          <h3 class="match-league-heading">
+            <span class="match-league-name">${emblem}${esc(country + league)}</span>
+            <span class="match-count">${leagueMatches.length}</span>
+          </h3>
+          ${leagueMatches.map(renderMatch).join('')}
+        </section>
+      `;
+    }).join('');
   }
 
   list.innerHTML = dateKeys.map(key => {
