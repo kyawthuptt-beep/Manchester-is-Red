@@ -466,6 +466,37 @@ if (dateNextBtn) {
   });
 }
 
+// HEADER CALENDAR: select a match date.
+const calendarBtn = $('#calendarBtn');
+const matchCalendarInput = $('#matchCalendarInput');
+
+if (calendarBtn && matchCalendarInput) {
+  calendarBtn.addEventListener('click', () => {
+    matchCalendarInput.value = selectedDate || todayKey();
+
+    if (typeof matchCalendarInput.showPicker === 'function') {
+      matchCalendarInput.showPicker();
+    } else {
+      matchCalendarInput.focus();
+      matchCalendarInput.click();
+    }
+  });
+
+  matchCalendarInput.addEventListener('change', () => {
+    if (!matchCalendarInput.value) return;
+
+    selectedDate = matchCalendarInput.value;
+    currentMatchSeason = '';
+
+    const seasonFilter = $('#seasonFilter');
+    if (seasonFilter) seasonFilter.value = '';
+
+    updateDateLabel();
+    renderDateStrip();
+    loadMatches(API_BASE);
+  });
+}
+
 /* =========================================
    MATCHES
 ========================================= */
