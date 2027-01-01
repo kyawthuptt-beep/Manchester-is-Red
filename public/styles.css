@@ -1666,6 +1666,14 @@ select:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.match-detail-assist {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
 .match-detail-event-team {
   color: var(--muted);
   text-align: right;
