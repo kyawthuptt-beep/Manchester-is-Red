@@ -657,13 +657,11 @@ function renderMatches() {
 
   let arr = [...allMatches];
 
-  // FILTER BY MATCH TYPE
+  // OPTIONAL MATCH TYPE FILTER. By default, all statuses remain together by date.
   if (currentMatchType === 'LIVE') {
     arr = arr.filter(isLiveMatch);
-
   } else if (currentMatchType === 'FINISHED') {
     arr = arr.filter(isFinishedMatch);
-
   } else if (currentMatchType === 'UPCOMING') {
     arr = arr.filter(m =>
       !isLiveMatch(m) &&
@@ -672,114 +670,84 @@ function renderMatches() {
     );
   }
 
-// FILTER BY SELECTED DATE (LOCAL TIMEZONE)
-if (selectedDate && !currentMatchSeason) {
-  arr = arr.filter(m => {
-    const d = getMatchDate(m.utcDate || m.date);
-
-    if (!d) return false;
-
-    const localDate = [
-      d.getFullYear(),
-      String(d.getMonth() + 1).padStart(2, '0'),
-      String(d.getDate()).padStart(2, '0')
-    ].join('-');
-
-    return localDate === selectedDate;
-  });
-}
-
-  // SEPARATE MATCH TYPES
-  const liveMatches = arr.filter(isLiveMatch);
-
-  const finishedMatches = arr.filter(isFinishedMatch);
-
-  const interruptedMatches = arr.filter(isInterruptedMatch);
-
-  const upcomingMatches = arr.filter(m =>
-    !isLiveMatch(m) &&
-    !isFinishedMatch(m) &&
-    !isInterruptedMatch(m)
-  );
-
-  // GROUP MATCHES BY LEAGUE
-  function groupByLeague(matches) {
-    const groups = {};
-
-    matches.forEach(m => {
-      const league = m.competition || 'OTHER MATCHES';
-
-      if (!groups[league]) {
-        groups[league] = [];
-      }
-
-      groups[league].push(m);
+  // DAILY VIEW: non-season mode is restricted to the selected local calendar day.
+  if (selectedDate && !currentMatchSeason) {
+    arr = arr.filter(m => {
+      const d = getMatchDate(m.utcDate || m.date);
+      return d && dateKey(d) === selectedDate;
     });
-
-    return groups;
   }
 
-  // RENDER LEAGUE GROUPS
-  function renderLeagueGroups(matches, emptyText) {
-    if (!matches.length) {
-      return `
-        <div class="empty match-empty">
-          <span>⚽</span>
-          <p>${emptyText}</p>
-        </div>
-      `;
-    }
+  if (!arr.length) {
+    list.innerHTML = `
+      <div class="empty match-empty">
+        <span>⚽</span>
+        <p>${currentMatchSeason
+          ? 'ဤရာသီအတွက် ပြသရန်ပွဲစဉ် မရှိသေးပါ။ / No matches found for this season.'
+          : 'ဤနေ့အတွက် ပွဲစဉ်မရှိသေးပါ။ / No matches for this date.'}</p>
+      </div>
+    `;
+    return;
+  }
 
-    const groups = groupByLeague(matches);
+  // Group every status (finished, live, postponed, upcoming) under its local match date.
+  const byDate = new Map();
 
-    return Object.keys(groups).map(league => `
+  arr.forEach(match => {
+    const d = getMatchDate(match.utcDate || match.date);
+    const key = d ? dateKey(d) : 'date-tbc';
+
+    if (!byDate.has(key)) byDate.set(key, []);
+    byDate.get(key).push(match);
+  });
+
+  const dateKeys = [...byDate.keys()].sort((a, b) => {
+    if (a === 'date-tbc') return 1;
+    if (b === 'date-tbc') return -1;
+    return a.localeCompare(b);
+  });
+
+  function renderLeagueGroups(matches) {
+    const groups = new Map();
+
+    matches.forEach(match => {
+      const league = match.competition || 'OTHER MATCHES';
+      if (!groups.has(league)) groups.set(league, []);
+      groups.get(league).push(match);
+    });
+
+    return [...groups.entries()].map(([league, leagueMatches]) => `
       <section class="match-group">
         <h3>${esc(league)}</h3>
-        ${groups[league].map(renderMatch).join('')}
+        ${leagueMatches.map(renderMatch).join('')}
       </section>
     `).join('');
   }
 
-  // ALWAYS SHOW ALL FOUR CATEGORIES
-  const html = `
+  list.innerHTML = dateKeys.map(key => {
+    const matches = byDate.get(key).sort((a, b) => {
+      const aTime = getMatchDate(a.utcDate || a.date)?.getTime() ?? 0;
+      const bTime = getMatchDate(b.utcDate || b.date)?.getTime() ?? 0;
+      return aTime - bTime;
+    });
 
-    <section class="match-category live-category">
-      <h2>🔴 LIVE MATCHES</h2>
-      ${renderLeagueGroups(
-        liveMatches,
-        'လက်ရှိ တိုက်ရိုက်ကစားနေသောပွဲ မရှိသေးပါ။ / No live matches.'
-      )}
-    </section>
+    const date = key === 'date-tbc'
+      ? 'DATE TO BE CONFIRMED'
+      : new Date(key + 'T12:00:00').toLocaleDateString(undefined, {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        });
 
-    <section class="match-category finished-category">
-      <h2>🏁 FINISHED RESULTS</h2>
-      ${renderLeagueGroups(
-        finishedMatches,
-        'ပြီးဆုံးသွားသောပွဲ မရှိသေးပါ။ / No finished results.'
-      )}
-    </section>
-
-    <section class="match-category interrupted-category">
-      <h2>⚠️ POSTPONED / SUSPENDED</h2>
-      ${renderLeagueGroups(
-        interruptedMatches,
-        'ရွှေ့ဆိုင်းထားသော သို့မဟုတ် ရပ်နားထားသောပွဲ မရှိသေးပါ။ / No postponed or suspended matches.'
-      )}
-    </section>
-
-    <section class="match-category upcoming-category">
-      <h2>⏳ UPCOMING FIXTURES</h2>
-      ${renderLeagueGroups(
-        upcomingMatches,
-        'လာမည့်ပွဲစဉ် မရှိသေးပါ။ / No upcoming fixtures.'
-      )}
-    </section>
-
-  `;
-
-  list.innerHTML = html;
+    return `
+      <section class="match-day" data-match-date="${esc(key)}">
+        <h2 class="match-day-heading">${esc(date)}</h2>
+        ${renderLeagueGroups(matches)}
+      </section>
+    `;
+  }).join('');
 }
-
 
 async function loadTeamFilterOptions() {
   const teamFilter = $('#teamFilter');
