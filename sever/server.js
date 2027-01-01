@@ -1676,7 +1676,7 @@ const matchDetailApiCache = new Map();
 app.get("/api/matches/:matchId", async (req, res) => {
   const matchId = String(req.params.matchId || "");
 
-  if (!/^\\d+$/.test(matchId)) {
+  if (!/^\d+$/.test(matchId)) {
     return res.status(400).json({
       mode: "error",
       error: "Invalid match ID",
