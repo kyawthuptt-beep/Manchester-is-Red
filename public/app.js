@@ -583,7 +583,7 @@ function renderMatch(m) {
   const matchEvents = goalEvents + redCardEvents;
 
   return `
-    <article class="match">
+    <article class="match match-clickable" data-match-id="${esc(m.id || '')}" tabindex="0" aria-label="${esc(`Open ${home} vs ${away} match details`)}">
 
       <div class="match-head">
         <span>${esc(m.competition || 'MATCH')}</span>
@@ -1693,10 +1693,216 @@ if ('IntersectionObserver' in window) {
 
 }
 /* =========================================
+   MATCH DETAILS
+========================================= */
+
+function ensureMatchDetailsModal() {
+  let modal = $('#matchDetailsModal');
+  if (modal) return modal;
+
+  modal = document.createElement('div');
+  modal.id = 'matchDetailsModal';
+  modal.className = 'match-details-modal';
+  modal.hidden = true;
+  modal.innerHTML = `
+    <div class="match-details-backdrop" data-close-match-details></div>
+    <section class="match-details-dialog" role="dialog" aria-modal="true" aria-labelledby="matchDetailsTitle">
+      <header class="match-details-header">
+        <div>
+          <small>FOOTBALL WORLD</small>
+          <h2 id="matchDetailsTitle">Match Details</h2>
+        </div>
+        <button type="button" class="match-details-close" data-close-match-details aria-label="Close match details">×</button>
+      </header>
+      <div id="matchDetailsBody" class="match-details-body">
+        <p class="empty">Loading match details...</p>
+      </div>
+    </section>
+  `;
+
+  document.body.appendChild(modal);
+  modal.addEventListener('click', event => {
+    if (event.target.closest('[data-close-match-details]')) {
+      closeMatchDetails();
+    }
+  });
+
+  return modal;
+}
+
+function closeMatchDetails() {
+  const modal = $('#matchDetailsModal');
+  if (modal) modal.hidden = true;
+}
+
+function renderMatchDetailEvents(events, kind) {
+  if (!events.length) {
+    return '<p class="match-detail-empty">No event records were returned by the data provider.</p>';
+  }
+
+  return events.map(event => {
+    const minute = event.minute == null
+      ? '—'
+      : `${event.minute}${event.injuryTime ? '+' + event.injuryTime : ''}′`;
+    const player = event.scorer || event.player || 'Unknown player';
+    const team = event.team || '';
+    const type = String(event.type || event.card || '').toUpperCase();
+    const icon = kind === 'goal'
+      ? '⚽'
+      : type === 'YELLOW'
+        ? '🟨'
+        : type === 'YELLOW_RED'
+          ? '🟨🟥'
+          : '🟥';
+    const suffix = kind === 'goal'
+      ? (type === 'PENALTY' ? ' (P)' : type === 'OWN' ? ' (OG)' : '')
+      : '';
+
+    return `
+      <div class="match-detail-event">
+        <span class="match-detail-event-icon">${icon}</span>
+        <span class="match-detail-minute">${esc(minute)}</span>
+        <span class="match-detail-player">${esc(player + suffix)}</span>
+        <span class="match-detail-team">${esc(team)}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+async function openMatchDetails(matchId) {
+  if (!/^\\d+$/.test(String(matchId || ''))) return;
+
+  const modal = ensureMatchDetailsModal();
+  const body = $('#matchDetailsBody');
+  const title = $('#matchDetailsTitle');
+
+  modal.hidden = false;
+  title.textContent = 'Match Details';
+  body.innerHTML = '<p class="empty">Loading match details...</p>';
+
+  try {
+    const response = await fetch(
+      `${API_BASE}/matches/${encodeURIComponent(matchId)}`,
+      { cache: 'no-store' }
+    );
+    const payload = await response.json();
+
+    if (!response.ok || payload.mode !== 'live' || !payload.match) {
+      throw new Error(payload.error || 'Match details are unavailable.');
+    }
+
+    const match = payload.match;
+    const fullTime = match.score?.fullTime || {};
+    const halfTime = match.score?.halfTime || {};
+    const hasFullTime = fullTime.home != null && fullTime.away != null;
+    const hasHalfTime = halfTime.home != null && halfTime.away != null;
+    const score = hasFullTime
+      ? `${fullTime.home} - ${fullTime.away}`
+      : hasHalfTime
+        ? `${halfTime.home} - ${halfTime.away}`
+        : '—';
+    const halfTimeText = hasHalfTime
+      ? `${halfTime.home} - ${halfTime.away}`
+      : 'Not available';
+    const goals = Array.isArray(match.goals) ? match.goals : [];
+    const bookings = Array.isArray(match.bookings) ? match.bookings : [];
+    const referees = Array.isArray(match.referees) ? match.referees : [];
+    const eventSort = (a, b) =>
+      (a.minute ?? 999) - (b.minute ?? 999) ||
+      (a.injuryTime ?? 0) - (b.injuryTime ?? 0);
+    goals.sort(eventSort);
+    bookings.sort(eventSort);
+
+    const kickoff = match.utcDate
+      ? new Date(match.utcDate).toLocaleString()
+      : 'Date unavailable';
+
+    title.textContent = `${match.home} vs ${match.away}`;
+
+    body.innerHTML = `
+      <div class="match-detail-scoreboard">
+        <p class="match-detail-competition">${esc(match.competition || 'Competition')}${match.matchday ? ' · Matchday ' + esc(match.matchday) : ''}</p>
+        <div class="match-detail-teams">
+          <div class="match-detail-team">
+            ${match.homeLogo ? `<img src="${safeUrl(match.homeLogo)}" alt="">` : ''}
+            <strong>${esc(match.home || 'TBC')}</strong>
+          </div>
+          <strong class="match-detail-score">${esc(score)}</strong>
+          <div class="match-detail-team">
+            ${match.awayLogo ? `<img src="${safeUrl(match.awayLogo)}" alt="">` : ''}
+            <strong>${esc(match.away || 'TBC')}</strong>
+          </div>
+        </div>
+        <p class="match-detail-status">${esc(match.status || 'UNKNOWN')} · ${esc(kickoff)}</p>
+        <p class="match-detail-halftime">Half-time: ${esc(halfTimeText)}</p>
+      </div>
+
+      <section class="match-detail-section">
+        <h3>Goals</h3>
+        ${renderMatchDetailEvents(goals, 'goal')}
+      </section>
+
+      <section class="match-detail-section">
+        <h3>Cards</h3>
+        <div class="match-detail-card-legend"><span>🟨 Yellow</span><span>🟥 Red</span><span>🟨🟥 Second yellow / red</span></div>
+        ${renderMatchDetailEvents(bookings, 'card')}
+      </section>
+
+      <section class="match-detail-section">
+        <h3>Officials</h3>
+        ${referees.length
+          ? referees.map(referee => `<p class="match-detail-official">${esc(referee.type || 'Official')}: ${esc(referee.name || 'Name unavailable')}${referee.nationality ? ' · ' + esc(referee.nationality) : ''}</p>`).join('')
+          : '<p class="match-detail-empty">Official information is not available.</p>'}
+      </section>
+
+      <p class="match-detail-source">Source: football-data.org · ${payload.cacheHit ? 'Cached' : 'Live response'}</p>
+    `;
+
+  } catch (error) {
+    console.error('Match details:', error);
+    body.innerHTML = `
+      <div class="empty">
+        <p>Match details could not be loaded.</p>
+        <p>${esc(error.message || 'Please try again later.')}</p>
+      </div>
+    `;
+  }
+}
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    closeMatchDetails();
+    return;
+  }
+
+  const card = event.target.closest?.('.match-clickable[data-match-id]');
+  if (
+    card &&
+    (event.key === 'Enter' || event.key === ' ') &&
+    !event.target.closest('button,a')
+  ) {
+    event.preventDefault();
+    openMatchDetails(card.dataset.matchId);
+  }
+});
+
+
+/* =========================================
    MAIN CLICK HANDLER
 ========================================= */
 
 document.addEventListener('click', e => {
+
+  // OPEN MATCH DETAILS. Team buttons inside a match card keep their own action.
+  const matchCard = e.target.closest('[data-match-id]');
+  if (
+    matchCard &&
+    matchCard.dataset.matchId &&
+    !e.target.closest('button,a,[data-open-team]')
+  ) {
+    openMatchDetails(matchCard.dataset.matchId);
+    return;
+  }
 
   // OPEN TEAM PROFILE
   const teamProfileBtn =
