@@ -1493,3 +1493,19 @@ select:focus-visible {
     font-size: 14px;
   }
 }
+
+
+/* FotMob-style mobile match feed: keep every fixture in one vertical column.
+   The coarse-pointer rule also covers Android phones using Chrome's
+   "Desktop site", where the CSS viewport can be wider than the device. */
+@media (max-width: 760px) {
+  #matchList.match-list .match-day .match-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) and (max-width: 1024px) {
+  #matchList.match-list .match-day .match-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
