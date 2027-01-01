@@ -1669,6 +1669,119 @@ redCards: (item.bookings || [])
   }
 });
 
+// MATCH DETAILS API - GOALS, BOOKINGS AND OFFICIALS
+const MATCH_DETAIL_CACHE_TTL = 5 * 60 * 1000;
+const matchDetailApiCache = new Map();
+
+app.get("/api/matches/:matchId", async (req, res) => {
+  const matchId = String(req.params.matchId || "");
+
+  if (!/^\d+$/.test(matchId)) {
+    return res.status(400).json({
+      mode: "error",
+      error: "Invalid match ID",
+      match: null
+    });
+  }
+
+  if (!TOKEN) {
+    return res.status(503).json({
+      mode: "error",
+      error: "FOOTBALL_DATA_TOKEN is missing",
+      match: null
+    });
+  }
+
+  try {
+    const cached = matchDetailApiCache.get(matchId);
+
+    if (
+      cached &&
+      Date.now() - cached.time < MATCH_DETAIL_CACHE_TTL
+    ) {
+      return res.json({
+        mode: "live",
+        source: "football-data.org",
+        cacheHit: true,
+        match: cached.data
+      });
+    }
+
+    // The football() helper requests unfolded goals and bookings for match endpoints.
+    const data = await football(`/matches/${matchId}`);
+    const item = data.match || data;
+    const score = item.score || {};
+
+    const detail = {
+      id: item.id,
+      utcDate: item.utcDate || null,
+      status: item.status || "UNKNOWN",
+      competition: item.competition?.name || "Competition",
+      matchday: item.matchday ?? null,
+      home: item.homeTeam?.name || "TBC",
+      homeLogo: item.homeTeam?.crest || "",
+      away: item.awayTeam?.name || "TBC",
+      awayLogo: item.awayTeam?.crest || "",
+      score: {
+        duration: score.duration || null,
+        fullTime: {
+          home: score.fullTime?.home ?? null,
+          away: score.fullTime?.away ?? null
+        },
+        halfTime: {
+          home: score.halfTime?.home ?? null,
+          away: score.halfTime?.away ?? null
+        }
+      },
+      goals: (item.goals || []).map(goal => ({
+        minute: goal.minute ?? null,
+        injuryTime: goal.injuryTime ?? null,
+        team: goal.team?.name || "",
+        scorer: goal.scorer?.name || "",
+        assist: goal.assist?.name || "",
+        type: goal.type || "REGULAR"
+      })),
+      bookings: (item.bookings || []).map(booking => ({
+        minute: booking.minute ?? null,
+        team: booking.team?.name || "",
+        player: booking.player?.name || "",
+        card: String(booking.card || "").toUpperCase()
+      })),
+      referees: (item.referees || []).map(referee => ({
+        name: referee.name || "",
+        type: referee.type || "",
+        nationality: referee.nationality || ""
+      }))
+    };
+
+    matchDetailApiCache.set(matchId, {
+      time: Date.now(),
+      data: detail
+    });
+
+    res.json({
+      mode: "live",
+      source: "football-data.org",
+      cacheHit: false,
+      match: detail
+    });
+
+  } catch (error) {
+    console.error(
+      "Football Data Match Details error:",
+      matchId,
+      error.message
+    );
+
+    res.status(502).json({
+      mode: "error",
+      source: "football-data.org",
+      error: error.message,
+      match: null
+    });
+  }
+});
+
 // STANDINGS API
 app.get("/api/standings", async (req, res) => {
   const leagues = {
