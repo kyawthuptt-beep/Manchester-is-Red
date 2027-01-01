@@ -1458,3 +1458,38 @@ select:focus-visible {
 .match-team-button b {
   text-align: center;
 }
+
+
+/* Match fixtures and results grouped by local calendar day */
+.match-day {
+  margin: 0 0 18px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.match-day-heading {
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: .2px;
+}
+
+.match-day .match-group {
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .match-day {
+    padding: 11px;
+    border-radius: 12px;
+  }
+
+  .match-day-heading {
+    font-size: 14px;
+  }
+}

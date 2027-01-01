@@ -1462,8 +1462,13 @@ app.get("/api/matches", async (req, res) => {
       const utcEnd = Date.parse(dateTo + "T23:59:59.999Z")
         + timezoneOffset * 60000;
 
+      // football-data.org treats dateTo as an exclusive boundary.
+      // Advance the UTC end calendar date so the user's final local day is included.
+      const exclusiveUtcEnd = new Date(utcEnd);
+      exclusiveUtcEnd.setUTCDate(exclusiveUtcEnd.getUTCDate() + 1);
+
       dateFrom = new Date(utcStart).toISOString().slice(0, 10);
-      dateTo = new Date(utcEnd).toISOString().slice(0, 10);
+      dateTo = exclusiveUtcEnd.toISOString().slice(0, 10);
 
       params.set("dateFrom", dateFrom);
       params.set("dateTo", dateTo);
@@ -1485,8 +1490,13 @@ app.get("/api/matches", async (req, res) => {
       const utcEnd = Date.parse(localDateTo + "T23:59:59.999Z")
         + timezoneOffset * 60000;
 
+      // football-data.org treats dateTo as an exclusive boundary.
+      // Advance the UTC end calendar date so the user's final local day is included.
+      const exclusiveUtcEnd = new Date(utcEnd);
+      exclusiveUtcEnd.setUTCDate(exclusiveUtcEnd.getUTCDate() + 1);
+
       dateFrom = new Date(utcStart).toISOString().slice(0, 10);
-      dateTo = new Date(utcEnd).toISOString().slice(0, 10);
+      dateTo = exclusiveUtcEnd.toISOString().slice(0, 10);
 
       params.set("dateFrom", dateFrom);
       params.set("dateTo", dateTo);
