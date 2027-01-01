@@ -1666,7 +1666,8 @@ select:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.match-detail-team {
+.match-detail-event-team {
+  color: var(--muted);
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -1714,12 +1715,8 @@ select:focus-visible {
   }
 
   .match-detail-event {
-    grid-template-columns: 24px 36px minmax(0, 1fr);
-    gap: 6px;
-  }
-
-  .match-detail-team {
-    grid-column: 3;
-    text-align: left;
+    grid-template-columns: 22px 34px minmax(0, 1fr) minmax(0, .8fr);
+    gap: 5px;
+    font-size: 10px;
   }
 }
