@@ -168,6 +168,175 @@ app.get("/api/test-live-football-api", async (req, res) => {
   }
 });
 
+// API-FOOTBALL SEARCH / FIXTURE FILTER DIAGNOSTICS
+// Protected by the ADMIN_DIAGNOSTIC_TOKEN middleware above.
+// This endpoint is read-only and intended only for controlled provider verification.
+app.get("/api/test-football-search", async (req, res) => {
+  try {
+    if (!API_FOOTBALL_KEY) {
+      return res.status(503).json({
+        ok: false,
+        provider: "API-Football",
+        error: "API_FOOTBALL_KEY is missing"
+      });
+    }
+
+    const type = String(req.query.type || "").trim().toLowerCase();
+    const q = String(req.query.q || "").trim();
+    const allowedTypes = new Set(["teams", "leagues", "players", "fixtures"]);
+
+    if (!allowedTypes.has(type)) {
+      return res.status(400).json({
+        ok: false,
+        error: "type must be teams, leagues, players, or fixtures"
+      });
+    }
+
+    const params = new URLSearchParams();
+    let endpoint = "";
+    let minimumLength = 0;
+
+    if (type === "teams") {
+      minimumLength = 3;
+      endpoint = "/teams";
+      if (q.length < minimumLength) {
+        return res.status(400).json({
+          ok: false,
+          error: "Team search requires q with at least 3 characters"
+        });
+      }
+      params.set("search", q);
+    } else if (type === "leagues") {
+      minimumLength = 3;
+      endpoint = "/leagues";
+      if (q.length < minimumLength) {
+        return res.status(400).json({
+          ok: false,
+          error: "League search requires q with at least 3 characters"
+        });
+      }
+      params.set("search", q);
+    } else if (type === "players") {
+      minimumLength = 4;
+      endpoint = "/players/profiles";
+      if (q.length < minimumLength) {
+        return res.status(400).json({
+          ok: false,
+          error: "Player profile search requires q with at least 4 characters"
+        });
+      }
+      params.set("search", q);
+      params.set("page", "1");
+    } else {
+      endpoint = "/fixtures";
+      const team = String(req.query.team || "").trim();
+      const league = String(req.query.league || "").trim();
+      const date = String(req.query.date || "").trim();
+      const season = String(req.query.season || "").trim();
+
+      if (!team && !league && !date) {
+        return res.status(400).json({
+          ok: false,
+          error: "Fixture lookup requires at least one of team, league, or date"
+        });
+      }
+      if (team && !/^\d+$/.test(team)) {
+        return res.status(400).json({ ok: false, error: "team must be a numeric provider ID" });
+      }
+      if (league && !/^\d+$/.test(league)) {
+        return res.status(400).json({ ok: false, error: "league must be a numeric provider ID" });
+      }
+      if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ ok: false, error: "date must use YYYY-MM-DD" });
+      }
+      if (season && !/^\d{4}$/.test(season)) {
+        return res.status(400).json({ ok: false, error: "season must use YYYY" });
+      }
+
+      if (team) params.set("team", team);
+      if (league) params.set("league", league);
+      if (date) params.set("date", date);
+      if (season) params.set("season", season);
+      params.set("page", "1");
+    }
+
+    const response = await fetch(
+      "https://v3.football.api-sports.io" + endpoint + "?" + params.toString(),
+      {
+        headers: { "x-apisports-key": API_FOOTBALL_KEY },
+        signal: AbortSignal.timeout(15000)
+      }
+    );
+
+    const data = await response.json();
+    const hasErrors = data.errors && Object.keys(data.errors).length > 0;
+
+    res.status(response.status).json({
+      ok: response.ok && !hasErrors,
+      provider: "API-Football",
+      test: type,
+      request: {
+        endpoint,
+        parameters: Object.fromEntries(params.entries())
+      },
+      quota: {
+        requestsLimit: response.headers.get("x-ratelimit-requests-limit"),
+        requestsRemaining: response.headers.get("x-ratelimit-requests-remaining"),
+        rateLimitLimit: response.headers.get("x-ratelimit-limit"),
+        rateLimitRemaining: response.headers.get("x-ratelimit-remaining")
+      },
+      results: data.results ?? 0,
+      paging: data.paging || null,
+      errors: data.errors || [],
+      sample: (Array.isArray(data.response) ? data.response : [])
+        .slice(0, 5)
+        .map(item => {
+          if (type === "teams") {
+            return {
+              id: item.team?.id ?? null,
+              name: item.team?.name || "",
+              country: item.team?.country || "",
+              logo: item.team?.logo || ""
+            };
+          }
+          if (type === "leagues") {
+            return {
+              id: item.league?.id ?? null,
+              name: item.league?.name || "",
+              country: item.country?.name || "",
+              seasons: (item.seasons || []).map(season => season.year).slice(-3)
+            };
+          }
+          if (type === "players") {
+            return {
+              id: item.player?.id ?? null,
+              name: item.player?.name || "",
+              nationality: item.player?.nationality || "",
+              position: item.player?.position || "",
+              photo: item.player?.photo || ""
+            };
+          }
+          return {
+            id: item.fixture?.id ?? null,
+            date: item.fixture?.date || "",
+            status: item.fixture?.status?.short || "",
+            league: item.league?.name || "",
+            home: item.teams?.home?.name || "",
+            away: item.teams?.away?.name || "",
+            homeGoals: item.goals?.home ?? null,
+            awayGoals: item.goals?.away ?? null
+          };
+        })
+    });
+  } catch (error) {
+    res.status(502).json({
+      ok: false,
+      provider: "API-Football",
+      error: error.message
+    });
+  }
+});
+
 const demoMatches = [
   {
     date: "Demo data",
