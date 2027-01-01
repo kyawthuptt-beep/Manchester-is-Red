@@ -1664,7 +1664,7 @@ function activateAppScreen(id, options = {}) {
   setActiveNav(screenId);
 
   if (options.updateHash && location.hash !== '#' + screenId) {
-    history.replaceState(null, '', '#' + screenId);
+    history.pushState(null, '', '#' + screenId);
   }
 
   window.scrollTo({ top: 0, behavior: 'auto' });
@@ -1679,8 +1679,12 @@ navItems.forEach(item => {
   });
 });
 
-// Keep internal links and browser back/forward navigation in sync.
+// Keep direct hash links and browser back/forward navigation in sync.
 window.addEventListener('hashchange', () => {
+  activateAppScreen(location.hash.slice(1), { updateHash: false });
+});
+
+window.addEventListener('popstate', () => {
   activateAppScreen(location.hash.slice(1), { updateHash: false });
 });
 
