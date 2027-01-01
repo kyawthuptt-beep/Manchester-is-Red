@@ -1770,7 +1770,7 @@ function renderMatchDetailEvents(events, kind) {
 }
 
 async function openMatchDetails(matchId) {
-  if (!/^\\d+$/.test(String(matchId || ''))) return;
+  if (!/^\d+$/.test(String(matchId || ''))) return;
 
   const modal = ensureMatchDetailsModal();
   const body = $('#matchDetailsBody');
