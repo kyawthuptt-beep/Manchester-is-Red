@@ -1595,6 +1595,12 @@ app.get("/api/matches", async (req, res) => {
         competition:
           item.competition?.name || "Competition",
 
+        competitionCountry:
+          item.competition?.area?.name || "",
+
+        competitionLogo:
+          item.competition?.emblem || "",
+
         home:
           item.homeTeam?.name || "TBC",
 
