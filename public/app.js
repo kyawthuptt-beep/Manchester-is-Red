@@ -1753,16 +1753,21 @@ function renderMatchDetailEvents(events, kind) {
         ? '🟨'
         : type === 'YELLOW_RED'
           ? '🟨🟥'
-          : '🟥';
+          : type === 'RED'
+            ? '🟥'
+            : '⚪';
     const suffix = kind === 'goal'
       ? (type === 'PENALTY' ? ' (P)' : type === 'OWN' ? ' (OG)' : '')
+      : '';
+    const assist = kind === 'goal' && event.assist
+      ? `<small class="match-detail-assist">Assist: ${esc(event.assist)}</small>`
       : '';
 
     return `
       <div class="match-detail-event">
         <span class="match-detail-event-icon">${icon}</span>
         <span class="match-detail-minute">${esc(minute)}</span>
-        <span class="match-detail-player">${esc(player + suffix)}</span>
+        <span class="match-detail-player">${esc(player + suffix)}${assist}</span>
         <span class="match-detail-event-team">${esc(team)}</span>
       </div>
     `;
