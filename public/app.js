@@ -466,6 +466,37 @@ if (dateNextBtn) {
   });
 }
 
+// HEADER CALENDAR: select a match date.
+const calendarBtn = $('#calendarBtn');
+const matchCalendarInput = $('#matchCalendarInput');
+
+if (calendarBtn && matchCalendarInput) {
+  calendarBtn.addEventListener('click', () => {
+    matchCalendarInput.value = selectedDate || todayKey();
+
+    if (typeof matchCalendarInput.showPicker === 'function') {
+      matchCalendarInput.showPicker();
+    } else {
+      matchCalendarInput.focus();
+      matchCalendarInput.click();
+    }
+  });
+
+  matchCalendarInput.addEventListener('change', () => {
+    if (!matchCalendarInput.value) return;
+
+    selectedDate = matchCalendarInput.value;
+    currentMatchSeason = '';
+
+    const seasonFilter = $('#seasonFilter');
+    if (seasonFilter) seasonFilter.value = '';
+
+    updateDateLabel();
+    renderDateStrip();
+    loadMatches(API_BASE);
+  });
+}
+
 /* =========================================
    MATCHES
 ========================================= */
@@ -1628,70 +1659,72 @@ function toggleSaved(id) {
 
 
 /* =========================================
-   BOTTOM NAVIGATION
-   FOOTBALL WORLD
+   FOTMOB-STYLE APP SCREEN NAVIGATION
+   Matches / News / Leagues / Following / More
 ========================================= */
 
 const navItems = document.querySelectorAll('.nav-item');
+const appScreenIds = ['matches', 'news', 'table', 'following', 'more', 'saved'];
 
 function setActiveNav(id) {
+  const navId = id === 'saved' ? 'more' : id;
   navItems.forEach(item => {
-    const isActive = item.getAttribute('href') === '#' + id;
-
-    item.classList.toggle('active', isActive);
+    item.classList.toggle('active', item.getAttribute('href') === '#' + navId);
   });
 }
 
-// Navigation Click
-navItems.forEach(item => {
+function activateAppScreen(id, options = {}) {
+  const allowed = appScreenIds.includes(id);
+  const screenId = allowed ? id : 'matches';
 
-  item.addEventListener('click', () => {
+  appScreenIds.forEach(screen => {
+    const element = document.getElementById(screen);
+    if (!element) return;
 
-    const targetId = item.getAttribute('href').slice(1);
+    // Saved stories are grouped under More in the five-tab app shell.
+    const visible = screenId === 'more'
+      ? (screen === 'more' || screen === 'saved')
+      : screen === screenId;
 
-    const target = document.getElementById(targetId);
-
-    if (!target) return;
-
-    setActiveNav(targetId);
-
+    element.hidden = !visible;
   });
 
+  const teamProfile = document.getElementById('teamProfile');
+  if (teamProfile && screenId !== 'matches') teamProfile.hidden = true;
+
+  setActiveNav(screenId);
+
+  if (options.updateHash && location.hash !== '#' + screenId) {
+    history.pushState(null, '', '#' + screenId);
+  }
+
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+// Bottom navigation switches screens instead of scrolling through one long page.
+navItems.forEach(item => {
+  item.addEventListener('click', event => {
+    event.preventDefault();
+    const targetId = item.getAttribute('href').slice(1);
+    activateAppScreen(targetId, { updateHash: true });
+  });
 });
 
-// Automatic Active Navigation on Scroll
-if ('IntersectionObserver' in window) {
+// Keep direct hash links and browser back/forward navigation in sync.
+window.addEventListener('hashchange', () => {
+  activateAppScreen(location.hash.slice(1), { updateHash: false });
+});
 
-  const navObserver = new IntersectionObserver(entries => {
+window.addEventListener('popstate', () => {
+  activateAppScreen(location.hash.slice(1), { updateHash: false });
+});
 
-    const visible = entries
-      .filter(entry => entry.isIntersecting)
-      .sort((a, b) =>
-        b.intersectionRatio - a.intersectionRatio
-      );
+// Start on Matches unless a valid app tab is already selected in the URL.
+const initialScreen = location.hash.slice(1);
+activateAppScreen(appScreenIds.includes(initialScreen) ? initialScreen : 'matches', {
+  updateHash: !appScreenIds.includes(initialScreen)
+});
 
-    if (visible.length) {
-      setActiveNav(visible[0].target.id);
-    }
-
-  }, {
-    root: null,
-    rootMargin: '-15% 0px -55% 0px',
-    threshold: [0, 0.1, 0.25, 0.5]
-  });
-
-  navItems.forEach(item => {
-
-    const id = item.getAttribute('href').slice(1);
-    const section = document.getElementById(id);
-
-    if (section) {
-      navObserver.observe(section);
-    }
-
-  });
-
-}
 /* =========================================
    MAIN CLICK HANDLER
 ========================================= */
