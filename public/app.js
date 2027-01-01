@@ -1763,7 +1763,7 @@ function renderMatchDetailEvents(events, kind) {
         <span class="match-detail-event-icon">${icon}</span>
         <span class="match-detail-minute">${esc(minute)}</span>
         <span class="match-detail-player">${esc(player + suffix)}</span>
-        <span class="match-detail-team">${esc(team)}</span>
+        <span class="match-detail-event-team">${esc(team)}</span>
       </div>
     `;
   }).join('');
